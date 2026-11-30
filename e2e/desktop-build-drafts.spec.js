@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { makeExperiment } from '../public/sandbox.js';
+import { sandboxEdit } from '../src/game/index.js';
 
 async function playPreset(page, {preset, seed, seats, language}) {
   await page.goto('/');
@@ -78,4 +80,24 @@ test('Supply run previews the Gambler cooldown trade and heals before the second
   await expect(page.locator('.draft-heading')).toContainText('Scavenge');
   await expect(page.locator('.draft-reroll-result')).toHaveCount(0);
   expect((await savedHero(page)).hp).toBe(before.hp + 10);
+});
+
+test('a single Russian reroll reports both paid relics and only the skills it readied', async ({page}) => {
+  let state = makeExperiment('provisions','reward-trails-2',2);
+  for (const rewardId of ['marked-deck','thawhammer']) {
+    state = sandboxEdit(state,{type:'grant',playerId:'experimenter',rewardId});
+  }
+  state = sandboxEdit(state,{type:'cooldown',playerId:'experimenter',abilityId:'thawhammer',value:2});
+  await page.setViewportSize({width:1280,height:720});
+  await page.goto('/');
+  await page.getByRole('combobox',{name:'Language'}).selectOption('ru');
+  await page.evaluate(s => sessionStorage.setItem('rift-solo',JSON.stringify({state:s,viewerId:'experimenter'})),state);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.locator('[data-ui="reroll"]').click();
+  const receipt = page.locator('.draft-reroll-result');
+  await expect(receipt).toContainText('Щит: +5');
+  await expect(receipt).toContainText('Ускорена перезарядка: 2');
+  await expect(receipt).toContainText('Снова доступны: 1');
+  await expect(receipt).toBeInViewport({ratio:1});
+  await expect(page.locator('.draft-confirm')).toBeInViewport({ratio:1});
 });
