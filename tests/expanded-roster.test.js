@@ -183,15 +183,19 @@ function replayFingerprint(old) {
   return [commands,hash.digest('hex')];
 }
 
-test('legacy four-seat and opening-night eight-seat tickets retain every historical offer and bot command',()=>{
+test('the three previous rules editions retain every historical offer and bot command',()=>{
   const fixtures=[
     {edition:1,roles:['guardian','berserker','chronomancer','alchemist'],seed:'before-the-expanded-roster',slots:2,ticket:'old-ticket',commands:305,hash:'737f2699eec04b0414ba32ce4420bedc67a273875b13ecd3e521daa0aca09f66'},
-    {edition:2,roles:Object.keys(CLASSES),seed:'opening-night',slots:3,ticket:'early-eight',commands:611,hash:'6bdba62ddb0a7faa8e493aa27cf4193469136b141f2e1cc17c5ba24019885c11'}
+    {edition:2,roles:Object.keys(CLASSES),seed:'opening-night',slots:3,ticket:'early-eight',commands:611,hash:'6bdba62ddb0a7faa8e493aa27cf4193469136b141f2e1cc17c5ba24019885c11'},
+    {edition:3,roles:Object.keys(CLASSES),seed:'before-build-paths',slots:3,ticket:'pre-paths',commands:619,hash:'db538586a76124203d1a6c741b484a0ed7e611e768e5da44806cecd15e45ec71'}
   ];
   for (const f of fixtures) {
     const players=f.roles.map((classId,i)=>({id:'p'+(i+1),name:'Seat '+i,classId,bot:true}));
     const old=createMatch({seed:f.seed,players,config:{abilitySlots:f.slots,rulesEdition:f.edition},career:{runId:f.ticket,seats:{p1:[]}}});
-    delete old.config.rulesEdition;
+    if (f.edition < 3) delete old.config.rulesEdition;
+    assert.ok(!old.rewardPool?.includes('thawhammer'));
+    if (f.edition === 3) assert.deepEqual(old.career.seats.p1.objectives,['breaking-ground','stock-the-pack']);
+    assert.throws(()=>grantReward(old,old.players[0],'rime-needle'),/ineligible/);
     assert.equal(viewMatch(old,old.activeId).config.rulesEdition,f.edition);
     assert.deepEqual(replayFingerprint(old),[f.commands,f.hash]);
   }

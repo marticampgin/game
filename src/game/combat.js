@@ -54,6 +54,8 @@ export function imitatedShield(target,effect) {
   return effect.shield + (effect.armorStep ? Math.min(effect.maxBonus,Math.floor(target.armor/effect.armorStep)) : 0);
 }
 
+export const shieldCost = (player,effect) => Math.min(player.shield,effect.spendShield ?? 0);
+
 export function rawHit(player,target,effect,slot,highCard=highCardReady(player)) {
   let value = effect.kind === 'consumeHit' ? effect.base + effect.factor * (target.statuses[effect.key] || 0)
     : scaled(player,effect.base,effect.scale,effect.factor);
@@ -61,6 +63,7 @@ export function rawHit(player,target,effect,slot,highCard=highCardReady(player))
   if (effect.cardBonus && highCard) value += effect.cardBonus;
   if (effect.cursedBonus && target.statuses.curse) value += effect.cursedBonus;
   if (effect.fittingBonus) value += effect.fittingBonus * Math.min(effect.maxFittings,fittingCount(player));
+  if (effect.spendShield) value += shieldCost(player,effect);
   return Math.max(0,Math.round(value * modifierFactor(slot)));
 }
 export function assessHit(state,target,raw,{trueDamage=false,direct=false,bypassShield=false}={}) {
@@ -82,6 +85,7 @@ function matches(condition,p,context) {
 function applyRules(state,player,source,event,context,announce) {
   for (const rule of source.rules || []) {
     if (rule.on !== event || !matches(rule.condition,player,context)) continue;
+    if (rule.minAmount && !(context.amount >= rule.minAmount)) continue;
     if (rule.rivalOnly && (!context.target || context.target === player)) continue;
     if (rule.every && player.personalTurn % rule.every !== 0) continue;
     if (rule.once && player[rule.once] === player.personalTurn) continue;
@@ -91,8 +95,9 @@ function applyRules(state,player,source,event,context,announce) {
     if (spent >= 256) return;
     eventBudget.set(state,spent + 1);
     if (rule.once) player[rule.once] = player.personalTurn;
-    if (announce) record(state,'synergy',player.name + ' triggered ' + source.name + '.', {actorId:player.id});
-    executeEffects(state,player,context.target || player,rule.effects,{label:source.name});
+    const sourceRewardId = announce && rulesEdition(state) >= 4 ? source.id : undefined;
+    if (announce) record(state,'synergy',player.name + ' triggered ' + source.name + '.', {actorId:player.id,sourceRewardId});
+    executeEffects(state,player,context.target || player,rule.effects,{label:source.name,sourceRewardId});
   }
 }
 export function trigger(state,player,event,context={}) {
@@ -101,12 +106,12 @@ export function trigger(state,player,event,context={}) {
   if (talent) applyRules(state,player,talent,event,context,false);
   for (const id of player.artifacts) applyRules(state,player,rewardInMatch(state,id),event,context,true);
 }
-export function restore(state,p,amount,label) {
+export function restore(state,p,amount,label,sourceRewardId) {
   if (!p?.alive || amount <= 0) return;
   const net = receivedHealing(p,amount);
   const healed = Math.min(p.maxHp - p.hp,net);
   p.hp += healed;
-  if (healed) record(state,'heal',p.name + ' recovered ' + healed + ' health from ' + label + '.', {targetId:p.id,amount:healed});
+  if (healed) record(state,'heal',p.name + ' recovered ' + healed + ' health from ' + label + '.', {targetId:p.id,amount:healed,sourceRewardId});
   if (net > healed) trigger(state,p,'overheal',{amount:net - healed});
 }
 export function setStatus(p,key,value) {
@@ -142,11 +147,12 @@ function addStatus(state,p,target,key,amount,label) {
   }
   trigger(state,p,'applyStatus',{key,target});
 }
-export function addStat(state,p,key,amount,label) {
+export function addStat(state,p,key,amount,label,sourceRewardId) {
   amount = statGain(p,key,amount);
   p[key] += amount;
   const stat = key === 'rerolls' && amount !== 1 ? 'rerolls' : statLabels[key];
-  record(state,'stat',p.name + ' gained ' + amount + ' ' + stat + ' from ' + label + '.',{targetId:p.id,amount});
+  record(state,'stat',p.name + ' gained ' + amount + ' ' + stat + ' from ' + label + '.',{targetId:p.id,amount,sourceRewardId,
+    statKey:key === 'rerolls' && rulesEdition(state) >= 4 ? key : undefined});
   if (key === 'maxHp') restore(state,p,amount,label);
 }
 function absorbShard(state, p, shard, source) {
@@ -221,7 +227,7 @@ function removeStatus(state,p,target,key,change='consumed') {
 }
 export function grantReward(state,p,id,replaceIndex) {
   const reward = Object.hasOwn(REWARDS,id) && REWARDS[id];
-  if (!reward || !eligible(p,reward)) throw Error('This reward is ineligible.');
+  if (!reward || reward.sinceEdition > rulesEdition(state) || !eligible(p,reward)) throw Error('This reward is ineligible.');
   if (id === 'iron-shard') countCareer(state,p.id,'ironShards');
   const {category} = reward;
   if (['ability','item','consumable'].includes(category)) {
@@ -243,7 +249,7 @@ export function grantReward(state,p,id,replaceIndex) {
 }
 
 export function executeEffects(state,p,target,effects,context={}) {
-  const {label='Arena',slot} = context;
+  const {label='Arena',slot,sourceRewardId} = context;
   for (const e of effects) {
     if (!p.alive) break;
     switch (e.kind) {
@@ -251,16 +257,22 @@ export function executeEffects(state,p,target,effects,context={}) {
       case 'consumeHit': {
         const highCard = e.cardBonus && (highCardReady(p) || random(state) < 0.5);
         const raw = rawHit(p,target,e,slot,highCard);
+        const spent = shieldCost(p,e);
+        if (spent) {
+          p.shield -= spent;
+          record(state,'shield',p.name + ' spent ' + spent + ' shield on ' + label + '.',{actorId:p.id,targetId:p.id,amount:-spent,shieldSpent:spent});
+          trigger(state,p,'spendShield',{amount:spent,target});
+        }
         if (e.kind === 'consumeHit') removeStatus(state,p,target,e.key);
         const hitLabel = e.cardBonus ? label + (highCard ? ' (high card)' : ' (low card)') : label;
         deal(state,p,target,raw,hitLabel,{trueDamage:e.trueDamage,direct:true,flavor:e.flavor});
         if (slot?.modifiers.includes('echo') && target.alive) state.delayed.push({source:p.id,target:target.id,raw:echoDamage(raw),due:state.globalTurn + 1,label:label + ' echo',trueDamage:Boolean(e.trueDamage)});
         break;
       }
-      case 'heal': restore(state,p,scaled(p,e.amount,e.scale,e.factor),label); break;
+      case 'heal': restore(state,p,scaled(p,e.amount,e.scale,e.factor),label,sourceRewardId); break;
       case 'shield':
         p.shield += e.amount;
-        record(state,'shield',p.name + ' gained ' + e.amount + ' shield from ' + label + '.',{targetId:p.id,amount:e.amount});
+        record(state,'shield',p.name + ' gained ' + e.amount + ' shield from ' + label + '.',{targetId:p.id,amount:e.amount,sourceRewardId});
         break;
       case 'status': addStatus(state,p,e.target === 'self' ? p : target,e.key,e.amount,label); break;
       case 'imitate': {
@@ -272,7 +284,7 @@ export function executeEffects(state,p,target,effects,context={}) {
         } else executeEffects(state,p,p,[{kind:'shield',amount:imitatedShield(target,e)}],{label});
         break;
       }
-      case 'stat': addStat(state,p,e.key,e.amount,label); break;
+      case 'stat': addStat(state,p,e.key,e.amount,label,sourceRewardId); break;
       case 'retaliate': deal(state,p,target,e.amount,label,{trueDamage:true,cause:'retaliation'}); break;
       case 'shards':
         for (let i=0; i<e.amount; i++) {
@@ -296,7 +308,7 @@ export function executeEffects(state,p,target,effects,context={}) {
           const previous = a.cooldown;
           a.cooldown = Math.max(0,a.cooldown - e.amount);
           if (a.cooldown < previous) {
-            record(state,'cooldown',label + ' advanced ' + p.name + '’s ' + REWARDS[a.id].name + ' cooldown from ' + previous + ' to ' + a.cooldown + '.',{targetId:p.id,amount:previous-a.cooldown});
+            record(state,'cooldown',label + ' advanced ' + p.name + '’s ' + REWARDS[a.id].name + ' cooldown from ' + previous + ' to ' + a.cooldown + '.',{targetId:p.id,amount:previous-a.cooldown,sourceRewardId});
           }
         }
         break;
@@ -333,12 +345,14 @@ function supportOutcome(player,reward,effects,shard,edition) {
   }
   // Only attribute the action's own restoration to it. A shard can change
   // health or maximum health before the consumable runs, especially under Curse.
-  const {hp,attack,shield,regen} = p;
+  const {hp,attack,regen} = p;
   if (reward.id === 'defend') resolveDefend(state,p);
+  else if (reward.id === 'scavenge') trigger(state,p,'scavenge');
   else executeEffects(state,p,p,effects,{label:reward.name});
   return {
     healing:p.hp-hp,
-    shield:p.shield-shield,
+    shield:p.shield-player.shield,
+    rerolls:p.rerolls-player.rerolls,
     regeneration:p.regen-regen,
     attack:p.attack-attack,
     cleansed:Object.fromEntries(Object.entries(player.statuses).filter(([key]) => !p.statuses[key]))
@@ -350,28 +364,32 @@ export function previewSelfSupport(player,reward,edition=currentRulesEdition) {
   const defending = reward.id === 'defend';
   const effects = reward.effects || [];
   const healing = effects.some(e => e.kind === 'heal' || e.kind === 'purify');
-  if (!defending && !healing && !effects.some(e => e.kind === 'shield')) return null;
+  const scavenging = reward.id === 'scavenge' && player.artifacts.includes('field-provisions');
+  if (!defending && !healing && !scavenging && !effects.some(e => e.kind === 'shield')) return null;
   const distills = player.classId === 'alchemist' && reward.category === 'consumable';
   const options = distills ? shards : [null];
   const outcomes = options.map(shard => supportOutcome(player,reward,effects,shard,edition));
   const [first] = outcomes;
   const possibleHealing = [...new Set(outcomes.map(o=>o.healing))].sort((a,b)=>a-b);
   const parts = [];
+  if (scavenging) parts.push('Open a bonus draft');
   const cleansed = Object.entries(first.cleansed);
   if (cleansed.length) parts.push('Cleanse ' + cleansed.map(([key,n]) => n + ' ' + STATUSES[key].name).join(', '));
   else if (effects.some(e => e.kind === 'cleanse' || e.kind === 'purify')) parts.push('No active stacks to cleanse');
   if (first.shield) parts.push('Gain ' + first.shield + ' shield (' + (player.shield + first.shield) + ' total)');
-  if (healing || possibleHealing.some(n => n > 0)) {
+  if (healing || scavenging || possibleHealing.some(n => n > 0)) {
     const full = possibleHealing.length === 1 && first.healing === 0 && player.hp === player.maxHp;
     parts.push('Recover ' + possibleHealing.join(' or ') + ' health' + (full ? ' (already at full health)' : ''));
   }
   if (first.regeneration) parts.push('Gain ' + first.regeneration + ' regeneration');
+  if (first.rerolls) parts.push('Gain ' + first.rerolls + ' draft reroll');
   if (player.artifacts.includes('glass-orchard') && outcomes.some(o => o.attack === 1)) {
     parts.push(outcomes.every(o => o.attack === 1) ? 'Glass Orchard grants 1 attack' : 'Glass Orchard may grant 1 attack');
   }
   if (distills) parts.push('Distillation draws a stat shard first');
   return {
     text:parts.join(' · '),shieldGain:first.shield,possibleHealing,cleansed:first.cleansed,
+    ...(first.rerolls ? {rerollGain:first.rerolls} : {}),
     ...(possibleHealing.length === 1 ? {healing:first.healing} : {})
   };
 }

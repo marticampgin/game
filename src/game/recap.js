@@ -1,4 +1,4 @@
-import { STATUSES } from './catalog.js';
+import { REWARDS, STATUSES } from './catalog.js';
 
 // Keep a complete circuit of an eight-seat table between ordinary turns.
 const historyLimit = 8;
@@ -13,6 +13,13 @@ const statusChanges = new Set(['applied','frozen','thawed','cleansed','consumed'
 export function publicEvent(event) {
   const {id,round,type,text} = event;
   const result = {id,round,type,text};
+  if (Object.hasOwn(REWARDS,event.sourceRewardId) && REWARDS[event.sourceRewardId].category === 'artifact') {
+    result.sourceRewardId = event.sourceRewardId;
+  }
+  if (type === 'shield' && Number.isSafeInteger(event.shieldSpent) && event.shieldSpent > 0 && event.amount === -event.shieldSpent) {
+    result.shieldSpent = event.shieldSpent;
+  }
+  if (type === 'stat' && event.statKey === 'rerolls') result.statKey = event.statKey;
   if ((type === 'damage' || type === 'status') && publicCauses.has(event.cause)) result.cause = event.cause;
   if (result.cause && Object.hasOwn(STATUSES, result.cause)) {
     if (type === 'status' && statusChanges.has(event.statusChange)) result.statusChange = event.statusChange;

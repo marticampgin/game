@@ -1,7 +1,7 @@
 import { REWARDS, STATUSES } from './catalog.js';
 import { armorPromotionChance, eligible, modifiedSlot } from './draft.js';
 import { rewardInMatch, rulesEdition } from './rules-edition.js';
-import { capacity, castCooldown, currentAttack, defendShield, echoDamage, findPlayer, fittingCount, highCardReady, rawHit, receivedHealing, scaled, statGain } from './combat.js';
+import { capacity, castCooldown, currentAttack, defendShield, echoDamage, findPlayer, fittingCount, highCardReady, rawHit, receivedHealing, scaled, shieldCost, statGain } from './combat.js';
 
 const statNames = {armor:'Armor',attack:'Attack',spellPower:'Spell power',maxHp:'Maximum health',regen:'Regeneration',rerolls:'Rerolls'};
 const noStatuses = {statuses:{}};
@@ -96,6 +96,10 @@ function inventoryPreview(state,p,r,replaceIndex) {
       (hit.kind === 'consumeHit' ? ' at 0 stacks' : '') + ' · ' : '';
     const cooldown = castCooldown(r);
     lines.push(value + 'ready immediately · cooldown ' + cooldown + (cooldown === 1 ? ' personal turn' : ' personal turns'));
+    if (hit?.spendShield) {
+      const spent = shieldCost(p,hit);
+      lines.push('Spend ' + spent + ' shield (' + (p.shield-spent) + ' left)');
+    }
   }
   return lines;
 }
@@ -109,6 +113,12 @@ function artifactPreview(state,p,r) {
   if (r.armorFortune) return ['At ' + p.armor + ' armor: ' + Math.round(100*armorPromotionChance(p.armor)) + '% rarity promotion per draw'];
   const rule = r.rules?.[0];
   const effect = rule?.effects?.[0];
+  if (rule?.on === 'scavenge' && effect.kind === 'heal')
+    return ['Scavenge would recover ' + Math.min(p.maxHp-p.hp,receivedHealing(p,effect.amount)) + ' health now'];
+  if (rule?.on === 'reroll' && effect.kind === 'cooldown') {
+    const cooling = p.abilities.filter(slot => slot.cooldown > 0);
+    return ['Draft rerolls available: ' + p.rerolls, 'Skills cooling down: ' + cooling.length];
+  }
   if (rule?.on === 'defend') {
     if (effect.kind === 'stat') return ['Defend adds ' + statGain(p,effect.key,effect.amount) + ' permanent ' + statNames[effect.key].toLowerCase()];
     if (effect.kind === 'heal') return ['Defend heals up to ' + receivedHealing(p,scaled(p,effect.amount,effect.scale,effect.factor)) + ' at your current armor'];

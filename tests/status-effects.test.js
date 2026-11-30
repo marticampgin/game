@@ -9,7 +9,10 @@ import { statusCue, statusIcon, statusRow } from '../public/status-effects.js';
 const roster = ['Ash','Rue','Flint'].map(id => ({ id, name: id, classId:'guardian' }));
 function ready() {
   const s = createMatch({ seed:'stacks-by-author', players:roster });
-  return applyCommand(s,s.activeId,{type:'pick',rewardId:s.offers[0]});
+  // A newly drafted status payoff can emit more events after a cleanse.
+  // Keep this baseline focused on the status receipts themselves.
+  s.offers = ['fang-shard'];
+  return applyCommand(s,s.activeId,{type:'pick',rewardId:'fang-shard'});
 }
 const apply = (s, owner, target, key, amount) => executeEffects(s,owner,target,[{kind:'status',key,amount}],{label:'Spell'});
 

@@ -1,6 +1,15 @@
 // {p} is a verbatim player name, seed, or room code. {n} is a numeric value.
 // {t} is another public interface or catalog label. $1, $2… refer to captures.
 export const ruMessages = `
+{p} spent {n} shield on {t}.|$1 тратит $2 щита на «$3».
+Spend {n} shield ({n} left)|Расход щита: $1 (останется $2)
+Gain {n} draft reroll|Смен наград: +$1
+Consume {n} {t}|Поглощение: $2 ×$1
+Freezes the rival|Заморозит соперника
+Open a bonus draft|Открывает дополнительный выбор награды
+Scavenge would recover {n} health now|Поиск припасов сейчас восстановит $1 здоровья
+Draft rerolls available: {n}|Доступно смен наград: $1
+Skills cooling down: {n}|Умений на перезарядке: $1
 {p} used {t} on {p}.|$1 применяет «$2». Цель — $3.
 {p} used {t}.|$1 применяет «$2».
 {t} dealt {n} to {p} ({n} to shield).|$1 наносит $2 урона. Цель — $3. Щит поглощает $4.

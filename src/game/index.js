@@ -1,6 +1,6 @@
 import { CLASSES, DEFAULT_CONFIG, EVENTS, REWARDS, STATUSES } from './catalog.js';
 import { drawOffers, eligible, sample, seedNumber, shuffled } from './draft.js';
-import { assessHit, capacity, castCooldown, deal, executeEffects, findPlayer, fittingCount, grantReward, highCardReady, imitatedShield, imitatedStatus, previewSelfSupport, rawHit, receivedHealing, record, resolveDefend, restore, setStatus, spendConsumable, tickStatus, trigger } from './combat.js';
+import { assessHit, capacity, castCooldown, deal, executeEffects, findPlayer, fittingCount, grantReward, highCardReady, imitatedShield, imitatedStatus, previewSelfSupport, rawHit, receivedHealing, record, resolveDefend, restore, setStatus, shieldCost, spendConsumable, tickStatus, trigger } from './combat.js';
 import { beginRecap, finishRecap, markBoundary, publicEvent, publicRecap, resumeRecap } from './recap.js';
 import { matchMilestones } from './match-history.js';
 import { careerSeat, careerView, countCareer } from './progression.js';
@@ -60,13 +60,14 @@ export function createMatch({seed,players,config,career}={}) {
   requireValue(new Set(players.map(p => p.id)).size === players.length,'Each contender needs a unique ID.');
   seed ??= globalThis.crypto.getRandomValues(new Uint32Array(1))[0];
   const settings = configuration(config);
-  const state = {version:1,seed:String(seed),rng:seedNumber(seed),...(settings.rulesEdition > 1 ? {rewardPool:Object.keys(REWARDS)} : {}),
+  const rewardPool = Object.values(REWARDS).filter(r => (r.sinceEdition ?? 1) <= settings.rulesEdition).map(r => r.id);
+  const state = {version:1,seed:String(seed),rng:seedNumber(seed),...(settings.rulesEdition > 1 ? {rewardPool} : {}),
     config:settings,players:players.map(p=>makePlayer(p,settings.rulesEdition)),
     round:1,age:ageNames[0],globalTurn:0,globalAction:0,phase:'acquire',activeId:null,winnerId:null,offers:[],
     remainingActions:1,extraTurnId:null,bonusDraft:false,order:[],queue:[],delayed:[],log:[],logSequence:0,nextEvent:null,recentActions:[]};
   if (career) {
     const seats = Object.fromEntries(players.flatMap((p, i) => Object.hasOwn(career.seats, p.id)
-      ? [[p.id, careerSeat(career.runId, i, career.seats[p.id])]] : []));
+      ? [[p.id, careerSeat(career.runId, i, career.seats[p.id], settings.rulesEdition)]] : []));
     state.career = {runId:career.runId,seats};
   }
   state.order = shuffled(state,state.players.map(p => p.id));
@@ -208,11 +209,23 @@ export function previewAction(state,playerId,actionId,targetId) {
       text += ' · guaranteed high card';
     }
     if (effect.fittingBonus) text += ' · ' + Math.min(effect.maxFittings,fittingCount(p)) + '/' + effect.maxFittings + ' fittings';
+    const spent = shieldCost(p,effect);
+    if (effect.spendShield) {
+      text += ' · Spend ' + spent + ' shield (' + (p.shield-spent) + ' left)';
+      const spring = REWARDS['return-spring'].rules[0];
+      if (p.artifacts.includes('return-spring') && spent >= spring.minAmount) text += ' · Gain ' + spring.effects[0].amount + ' draft reroll';
+    }
+    if (effect.kind === 'consumeHit' && rulesEdition(state) >= 4) {
+      const stacks = target.statuses[effect.key] || 0;
+      text += ' · Consume ' + stacks + ' ' + STATUSES[effect.key].name;
+      if (stacks && p.artifacts.includes('meltwater-lens')) text += ' · gain ' + REWARDS['meltwater-lens'].rules[0].effects[0].amount + ' shield';
+    }
     if (effect.cursedBonus && target.statuses.curse) text += ' · cursed rival';
     const imitate = def.effects.find(e => e.kind === 'imitate');
     const status = imitate ? imitatedStatus(state,target,imitate) : def.effects.find(e => e.kind === 'status');
     if (status) text += ' · ' + status.amount * (status.key === 'burn' && p.artifacts.includes('phoenix-feather') ? 2 : 1) + ' ' + STATUSES[status.key].name;
     else if (imitate) text += ' · gain ' + imitatedShield(target,imitate) + ' shield';
+    if (status?.key === 'chill' && rulesEdition(state) >= 4 && (target.statuses.chill || 0) + status.amount >= 3) text += ' · Freezes the rival';
     const mail=effect.flavor === 'armor-strike' && p.artifacts.includes('molten-mail') && rewardInMatch(state,'molten-mail');
     if (mail) text += ' · ' + mail.rules[0].effects[0].amount * (p.artifacts.includes('phoenix-feather') ? 2 : 1) + ' Burn';
     if (status && imitate && p.artifacts.includes('silver-backing')) text += ' · gain 4 shield';
@@ -222,7 +235,7 @@ export function previewAction(state,playerId,actionId,targetId) {
       if (healed) text += ' · heal ' + healed;
     }
     if ((status || imitate || mail) && hit.healthDamage >= target.hp) text += ' if the rival survives';
-    return {...hit,...(status ? {status:status.key} : {}),text};
+    return {...hit,...(effect.spendShield ? {shieldSpent:spent} : {}),...(status ? {status:status.key} : {}),text};
   }
   return previewSelfSupport(p,def,rulesEdition(state)) || {text:def.description};
 }
@@ -259,6 +272,7 @@ function act(state,p,command) {
   if (def.id === 'defend') countCareer(state, p.id, 'defends');
   if (def.id === 'scavenge') {
     countCareer(state, p.id, 'scavenges');
+    trigger(state,p,'scavenge');
     state.offers = drawOffers(state,p);
     state.bonusDraft = true;
     state.phase = 'acquire';
@@ -270,7 +284,10 @@ function act(state,p,command) {
   } else {
     const slot = p.abilities.find(a => a.id === def.id);
     if (slot) slot.cooldown = castCooldown(def,slot);
-    if (def.category === 'consumable') spendConsumable(state,p,def.id);
+    if (def.category === 'consumable') {
+      if (rulesEdition(state) >= 4) countCareer(state,p.id,'consumables');
+      spendConsumable(state,p,def.id);
+    }
     executeEffects(state,p,target,def.effects,{label:def.name,slot});
   }
   finishAction(state,p);
@@ -289,6 +306,7 @@ export function applyCommand(previous,playerId,command) {
     if (command.type === 'reroll') {
       requireValue(p.rerolls > 0,'No rerolls remain.');
       p.rerolls--;
+      if (rulesEdition(state) >= 4) countCareer(state,p.id,'rerolls');
       if (p.classId === 'gambler') p.stackedDeckTurn = p.personalTurn;
       state.offers = drawOffers(state,p);
       const card = p.classId === 'gambler' ? ' and loaded a high card' : '';
@@ -420,6 +438,9 @@ export function botCommand(state) {
     };
     const rewardId = [...view.offers].sort((a,b) => score(b) - score(a))[0];
     const signature = CLASSES[p.classId].ability;
+    if (!view.bonusDraft && p.rerolls > 0 && p.artifacts.includes('crossroads-charm') &&
+        p.abilities.some(a => a.cooldown === 1) && score(rewardId) < 5)
+      return {type:'reroll'};
     if (p.classId === 'gambler' && !view.bonusDraft && !highCardReady(p) && p.rerolls > 0 &&
         p.abilities.some(a => a.id === signature && !a.cooldown) && score(rewardId) < 5)
       return {type:'reroll'};
@@ -451,7 +472,7 @@ export function botCommand(state) {
         // Value public offensive and defensive growth, with a small preference
         // for a rival who hasn't already been targeted this round.
         score += targetPriority.get(target.id);
-      } else if (action.id === 'scavenge') score = view.round <= 8 ? 8 : 0;
+      } else if (action.id === 'scavenge') score = (view.round <= 8 ? 8 : 0) + (preview.healing || 0);
       else if (action.id === 'defend' || r?.effects.some(e => e.kind === 'shield')) score = p.shield < 12 ? 8 : 0;
       else if (r?.effects.some(e => e.kind === 'heal')) score = Math.min(24,p.maxHp - p.hp);
       else if (r?.effects.some(e => e.kind === 'purify')) score = (p.statuses.poison || 0) * 6;

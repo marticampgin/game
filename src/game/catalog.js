@@ -29,6 +29,17 @@ const potion = (id, name, rarity, icon, description, produces, consumes, effects
 const byId = (entries) => Object.fromEntries(entries.map((entry) => [entry.id, entry]));
 
 export const RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+const buildRewards = [
+  artifact('ward-stitch','Ward Stitch','uncommon','shield','Using a consumable grants 7 shield.','shield','consumable',[rule('usedConsumable',[shield(7)])]),
+  ability('bulwark-discharge','Bulwark Discharge','uncommon','shield','Spend up to 16 of your shield. Strike for 5 damage plus the shield spent. Cooldown 2.','physical shield-spent','shield',2,[{kind:'hit',base:5,spendShield:16}],{presentation:{move:'ward-discharge'}}),
+  artifact('return-spring','Return Spring','rare','rune','Spending at least 8 of your shield in one strike grants 1 draft reroll.','fortune','shield-spent',[{...rule('spendShield',[stat('rerolls',1)]),minAmount:8}]),
+  ability('rime-needle','Rime Needle','common','frost','Strike for 3 plus half your spell power and apply 1 Chill. Three Chill become Freeze. Cooldown 2.','arcane chill freeze','spell',2,[hit(3,'spellPower',0.5),status('chill',1)],{presentation:{move:'rime-dart',effect:'frost'}}),
+  ability('thawhammer','Thawhammer','uncommon','hammer','Remove all Chill from a rival and strike for 6 damage plus 9 per stack removed. Cooldown 2.','physical status-consumed','chill',2,[{kind:'consumeHit',key:'chill',base:6,factor:9}],{presentation:{move:'icebreak'}}),
+  artifact('meltwater-lens','Meltwater Lens','rare','crystal','Gain 5 shield for each status you consume or cleanse, regardless of its number of stacks.','shield','status-consumed',[rule('consumedStatus',[shield(5)])]),
+  artifact('field-provisions','Field Provisions','common','chest','Scavenge heals you for 10 before opening its bonus draft.','healing','scavenge',[rule('scavenge',[heal(10)])]),
+  potion('wayfarer-flask','Wayfarer Flask','common','flask','Drink to heal 12 and gain 1 draft reroll.','healing fortune consumable','',[heal(12),stat('rerolls',1)],{presentation:{move:'drink',effect:'heal',prop:'tonic'}}),
+  artifact('crossroads-charm','Crossroads Charm','rare','coin','Spending a draft reroll advances all your equipped cooldowns by 1.','cooldown','fortune',[rule('reroll',[{kind:'cooldown',amount:1}])])
+];
 export const REWARDS = byId([
   shard('iron-shard', 'Iron Shard', 'shield', 'Permanently gain 4 armor.', 'armor', 'armor', 4),
   shard('fang-shard', 'Fang Shard', 'sword', 'Permanently gain 2 attack.', 'attack', 'attack', 2),
@@ -83,7 +94,8 @@ export const REWARDS = byId([
   entry('amplify','Amplify Rune','modifier','rare','rune','Your first compatible unamplified damaging ability hits 40% harder.','physical arcane','ability',{modifier:'amplify'}),
   entry('accelerate','Haste Rune','modifier','epic','clock','Your first compatible damaging ability recovers one turn sooner but deals 15% less damage.','cooldown','ability',{modifier:'accelerate'}),
   entry('echo-rune','Echo Rune','modifier','legendary','rune','Your first compatible damaging ability repeats 40% of its base hit as the next global turn begins.','delayed','ability',{modifier:'echo'}),
-  entry('fortune-chip','Fortune Chip','shard','common','coin','Gain one reward reroll to spend during a future draft.','fortune','',{effects:[stat('rerolls',1)]})
+  entry('fortune-chip','Fortune Chip','shard','common','coin','Gain one reward reroll to spend during a future draft.','fortune','',{effects:[stat('rerolls',1)]}),
+  ...buildRewards.map(reward => ({...reward,sinceEdition:4}))
 ]);
 
 const talents = {
