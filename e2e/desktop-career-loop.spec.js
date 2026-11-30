@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { applyCommand, botCommand, createMatch, getActions } from '../src/game/index.js';
+import { combatTiming } from '../public/combat-timing.js';
 
 const duo = [
   {id:'p1', name:'Moss', classId:'guardian', bot:false},
@@ -62,7 +63,17 @@ for (const lang of ['en','ru']) test('the '+lang+' finishing blow settles coins 
   }, {...state,careerJournal:commands});
   await page.reload();
   await page.locator('[data-execute="attack"]').click();
-  await expect(page.locator('.result h2')).toBeVisible();
+  const finish=await page.evaluate(async () => {
+    const {viewMatch}=await import('/src/game/index.js');
+    const save=JSON.parse(sessionStorage.getItem('rift-solo'));
+    const {winnerId,lastAction}=viewMatch(save.state,save.viewerId);
+    return {winnerId,lastAction};
+  });
+  expect(finish.winnerId).toBe('p1');
+  // Reduced motion still plays the status receipts. Give the browser its
+  // normal assertion window after this particular action's authored runtime.
+  const timing=combatTiming(finish.lastAction,40,true);
+  await expect(page.locator('.result h2')).toBeVisible({timeout:timing.last+timing.tail+5000});
   await expect(page.locator('.result-purse')).toContainText(lang==='ru' ? 'Монеты за долгосрочные задания' : 'lifetime quest coins');
   const verified = await (await page.request.get('/api/profile',{headers})).json();
   expect(verified.totals.wins).toBe(1);
