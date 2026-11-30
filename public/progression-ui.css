@@ -43,6 +43,24 @@
 .pg-section-head > .pg-icon { width: 24px; height: 24px; }
 .pg-journal-grid { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: 16px; margin-top: 16px; align-items: start; }
 .pg-match { background: linear-gradient(95deg,#30232b 10%,#251c24 65%,#241d27e6), url('/assets/atlas-sky.webp') right 52% / 65% auto; }
+.pg-journal-top:has(.pg-license-goal) { display:grid; grid-template-columns:minmax(0,1fr) minmax(240px,.38fr); gap:16px; align-items:start; }
+.pg-license-goal { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:12px; min-width:0; padding:12px 15px; color:#ffe3af; text-align:left; border:2px solid #8f7053; border-image:var(--plate-iron) 8 / 5px / 0 stretch; background:linear-gradient(110deg,#382b31,#201920); }
+.pg-journal-top .pg-license-goal { min-height:87px; }
+.pg-license-goal:hover,.pg-license-goal:focus-visible { border-image-source:var(--plate-lit); background:var(--control-selected); }
+.pg-license-goal .reward-art { width:44px; height:44px; object-fit:contain; image-rendering:pixelated; }
+.pg-goal-copy { display:grid; min-width:0; gap:2px; line-height:1.14; }
+.pg-goal-copy > small { font:600 13px/1.15 var(--body); color:#e3c58e; }
+.pg-goal-copy > strong { font:600 21px/1.05 var(--display); color:#ffe7c2; }
+.pg-goal-copy > span { font:500 14px/1.15 var(--body); color:#d9c7b6; }
+.pg-license-goal > svg { width:14px; height:14px; color:#e1bf8d; }
+.pg-screen .pg-track { display:flex; align-items:center; gap:6px; width:fit-content; margin-top:12px; padding:5px 10px; border:1px solid #8a6a53; background:#30252b; color:#f1d5ac; font:500 15px/1.25 var(--body); }
+.pg-track:enabled:hover,.pg-track:focus-visible { border-color:#d4ad74; color:#ffe9be; }
+.pg-screen .pg-track[aria-pressed=true] { opacity:1; cursor:default; color:#c0d8a8; border-color:#68725b; }
+.pg-partner { display:flex; align-items:center; gap:6px; margin:9px 0 2px; padding-top:7px; border-top:1px solid #58453b; }
+.pg-partner small { color:#ceb591; }
+.pg-partner .reward-art { width:25px; height:25px; object-fit:contain; image-rendering:pixelated; }
+.pg-partner strong { font:600 16px/1.15 var(--display); color:#f3d8b0; }
+.pg-track svg { width:14px; height:14px; }
 .pg-next { display: flex; align-items: flex-start; gap: 18px; }
 .pg-book { display: grid; place-items: center; align-self: flex-start; width: 65px; height: 65px; background: #1c151e; border: 1px solid #795b49; box-shadow: inset 0 0 0 2px #35272a; }
 .pg-book .pg-icon { width: 48px; height: 48px; }

@@ -94,6 +94,7 @@ test('coins earned in completed matches buy one reward and an outfit that surviv
   await page.getByRole('button',{name:'Equip outfit'}).click();
   await expect(feedback).toHaveText('Harbor Warden equipped.');
   await page.getByRole('button',{name:'Reward unlocks'}).click();
+  await page.locator('[data-pg="reward"][data-value="'+reward.id+'"]').click();
   await page.getByRole('button',{name:'Unlock for ' + reward.price + ' coins'}).click();
   await expect(page.locator('.pg-acquired')).toHaveText('Unlocked for future drafts');
   await expect(page.locator('.pg-wallet')).toHaveAccessibleName((balance - skin.price - reward.price) + ' coins');
@@ -121,3 +122,51 @@ test('an unavailable wallet remains readable and reconnects without leaving the 
   await expect(page.locator('.pg-connection')).toHaveCount(0);
   await expect(page.getByRole('heading',{level:2,name:'Harbor Warden'})).toBeVisible();
 });
+
+for (const lang of ['en','ru']) {
+  test('a player using '+lang+' tracks an unlock, returns after earning coins and opens it at 720p', async ({page,request},testInfo) => {
+    await page.setViewportSize({width:1280,height:720});
+    const key=randomBytes(32).toString('hex');
+    const item=SHOP.find(i=>i.id==='meltwater-lens');
+    const name=lang==='ru' ? 'Линза талой воды' : item.name;
+    const goal=page.locator('.pg-license-goal');
+    const issues=[];
+    page.on('pageerror',error=>issues.push(error.message));
+    await page.addInitScript(key=>localStorage.setItem('rift-career-key',key),key);
+    await page.goto(address);
+    await page.locator('.menu-language').selectOption(lang);
+    await page.locator('[data-ui="quests"]').click();
+    await expect(goal).toHaveAttribute('data-value','return-spring');
+    await goal.click();
+    await page.locator('[data-pg="reward"][data-value="'+item.id+'"]').click();
+    await expect(page.locator('.pg-relic-information h2')).toHaveText(name);
+    await expect(page.locator('.pg-partner strong')).toHaveText(lang==='ru' ? 'Молот оттепели' : 'Thawhammer');
+    await expect(page.locator('[data-pg="buy"]')).toBeDisabled();
+    await page.locator('[data-pg="track"]').click();
+    await expect(page.locator('[data-pg="track"]')).toHaveAttribute('aria-pressed','true');
+    await page.locator('[data-pg="tab"][data-value="quests"]').click();
+    await expect(goal).toContainText(lang==='ru' ? 'Не хватает монет: 55' : '55 more coins needed');
+    await page.screenshot({path:testInfo.outputPath('journal-'+lang+'.png')});
+    const balance=await earn(request,key,item.price);
+    await page.reload();
+    await page.locator('[data-ui="quests"]').click();
+    await expect(goal).toContainText(lang==='ru' ? 'Можно открыть' : 'Ready to unlock');
+    await expect(goal).toContainText(name);
+    await goal.click();
+    await expect(page.locator('.pg-reward-grid [aria-pressed=true]')).toHaveAttribute('data-value',item.id);
+    for (const control of [page.locator('.pg-reward-grid button').last(),page.locator('[data-pg="buy"]'),page.locator('[data-pg="track"]')]) {
+      const bounds=await control.boundingBox();
+      expect(bounds.x+bounds.width).toBeLessThanOrEqual(1280);
+      expect(bounds.y+bounds.height).toBeLessThanOrEqual(720);
+    }
+    await page.screenshot({path:testInfo.outputPath('outfitter-'+lang+'.png')});
+    await page.locator('[data-pg="buy"]').click();
+    await expect(page.locator('.pg-acquired')).toBeVisible();
+    const saved=await (await request.get(address+'/api/profile',{headers:{'X-Rift-Profile':key}})).json();
+    expect(saved.coins).toBe(balance-item.price);
+    expect(saved.unlocks).toContain(item.id);
+    await page.locator('[data-pg="tab"][data-value="quests"]').click();
+    await expect(goal).toHaveAttribute('data-value','return-spring');
+    expect(issues).toEqual([]);
+  });
+}

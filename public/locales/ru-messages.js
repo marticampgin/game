@@ -77,6 +77,7 @@ View {t}|Посмотреть: $1
 {t} build|Сборка: $1
 {t} mastery|Мастерство: $1
 {t} owned|В коллекции: $1
+Tracking {t}.|Отслеживается награда «$1».
 {t} outfits|Облики: $1
 {t} progress|Прогресс: $1
 Earn in {n} completed {t} matches, or unlock with coins.|Завершите матчи за класс «$2» ($1) или купите облик за монеты.

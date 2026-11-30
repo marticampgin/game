@@ -1,7 +1,19 @@
-import { esc, glyph } from './art.js';
+import { esc, glyph, rewardIcon } from './art.js';
+import { REWARDS } from '../src/game/catalog.js';
+import { nextLicense } from '../src/game/progression.js';
 
 export const number = value => Number(value || 0).toLocaleString('en-US');
 export const coin = () => '<img class="pg-coin" src="/assets/i-coin.png" alt="">';
+
+export function licenseGoal(profile, inMatch = false) {
+  const item = profile && nextLicense(profile);
+  if (!item) return '';
+  const short = Math.max(0,item.price - profile.coins);
+  const open = inMatch ? 'data-ui="license"' : 'data-pg="license"';
+  return `<button type="button" class="pg-license-goal" ${open} data-value="${esc(item.id)}">
+    ${rewardIcon(REWARDS[item.rewardId])}<span class="pg-goal-copy"><small>${item.id === profile.trackedRewardId ? 'Tracked reward' : 'Next unlock'}</small>
+    <strong>${esc(item.name)}</strong><span>${short ? number(short) + ' more coins needed' : 'Ready to unlock'}</span></span>${glyph('right')}</button>`;
+}
 
 export function objectiveRows(objectives) {
   return '<ul class="pg-objectives">' + objectives.map(quest => {

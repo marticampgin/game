@@ -921,6 +921,12 @@ body[data-screen='battle'] > .topbar {
 .result-followup { display:grid; justify-items:end; gap:8px; margin-left:auto; }
 .result-actions { display:flex; align-items:center; gap:8px; }
 .result-actions .primary { margin:0; }
+.result .pg-license-goal { width:100%; padding:4px 9px; gap:7px; }
+.result .pg-license-goal .reward-art { width:29px; height:29px; margin:0; border:0; border-radius:0; }
+.result .pg-goal-copy { display:flex; flex-wrap:wrap; align-items:baseline; gap:1px 7px; }
+.result .pg-goal-copy small { color:#e3c58e; font:500 13px/1.2 var(--control-font); }
+.result .pg-goal-copy strong { font:600 16px/1.2 var(--battle-font); }
+.result .pg-goal-copy > span { font:500 13px/1.2 var(--control-font); }
 @media (min-width:960px) {
   .turn-controls:has(.result) { display:grid; align-items:center; min-height:var(--desktop-controls); }
   .result { width:100%; gap:clamp(14px,1.7vw,30px); }

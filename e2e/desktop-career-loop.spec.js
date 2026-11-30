@@ -32,8 +32,16 @@ function winningDuel() {
   throw Error('No playable Guardian finishing blow across 32 seeded duels.');
 }
 
-test('the finishing blow settles lifetime coins and opens the Outfitter from victory', async ({page}) => {
+for (const lang of ['en','ru']) test('the '+lang+' finishing blow settles coins and carries the tracked goal to the Outfitter', async ({page},testInfo) => {
+  await page.setViewportSize({width:1280,height:720});
   await page.goto('/');
+  await page.locator('.menu-language').selectOption(lang);
+  await page.locator('[data-ui="quests"]').click();
+  await page.locator('.pg-license-goal').click();
+  await page.locator('[data-pg="reward"][data-value="crossroads-charm"]').click();
+  await page.locator('[data-pg="track"]').click();
+  await expect(page.locator('[data-pg="track"]')).toHaveAttribute('aria-pressed','true');
+  await page.locator('[data-pg="back"]').click();
   const headers = await page.evaluate(async () => {
     const client = await import('/career-client.js');
     await client.initCareer();
@@ -48,22 +56,33 @@ test('the finishing blow settles lifetime coins and opens the Outfitter from vic
     await verifiedPost(page, headers, '/solo/' + state.career.runId, {from,commands:commands.slice(from,from+48)});
   }
   await page.evaluate(save => {
-    localStorage.setItem('rift-preferences',JSON.stringify({reduce:true}));
+    const preferences=JSON.parse(localStorage.getItem('rift-preferences') || '{}');
+    localStorage.setItem('rift-preferences',JSON.stringify({...preferences,reduce:true}));
     sessionStorage.setItem('rift-solo',JSON.stringify({state:save,viewerId:'p1'}));
   }, {...state,careerJournal:commands});
   await page.reload();
   await page.locator('[data-execute="attack"]').click();
-  await expect(page.getByRole('heading',{name:'Victory is yours'})).toBeVisible();
-  await expect(page.locator('.result-purse')).toContainText('lifetime quest coins');
-  await page.getByRole('button',{name:'Outfitter',exact:true}).click();
+  await expect(page.locator('.result h2')).toBeVisible();
+  await expect(page.locator('.result-purse')).toContainText(lang==='ru' ? 'Монеты за долгосрочные задания' : 'lifetime quest coins');
   const verified = await (await page.request.get('/api/profile',{headers})).json();
   expect(verified.totals.wins).toBe(1);
   expect(verified.lastSettlement.lifetimeCoins).toBeGreaterThanOrEqual(35);
-  await expect(page.locator('.pg-wallet')).toHaveAttribute('aria-label',verified.coins + ' coins');
+  const goal=page.locator('.result [data-ui="license"]');
+  const item=lang==='ru' ? 'Оберег перепутья' : 'Crossroads Charm';
+  await expect(goal).toContainText(item);
+  await expect(goal).toHaveAttribute('data-value','crossroads-charm');
+  await expect(page.locator('.result [data-ui="replay"]')).toBeInViewport({ratio:1});
+  await page.screenshot({path:testInfo.outputPath('result-'+lang+'.png')});
+  await goal.click();
+  await expect(page.locator('.pg-relic-information h2')).toHaveText(item);
   await page.locator('[data-pg="back"]').click();
-  await expect(page.getByRole('heading',{name:'Victory is yours'})).toBeVisible();
-  await page.getByRole('button',{name:'Play again'}).click();
-  await expect(page.getByRole('button',{name:'Start match'})).toBeVisible();
+  await expect(goal).toBeFocused();
+  await page.locator('.result [data-ui="outfitter"]').click();
+  await expect(page.locator('.pg-wallet strong')).toHaveText(String(verified.coins));
+  await page.locator('[data-pg="back"]').click();
+  await expect(page.locator('.result h2')).toBeVisible();
+  await page.locator('.result [data-ui="replay"]').click();
+  await expect(page.getByRole('button',{name:lang==='ru' ? 'Начать матч' : 'Start match'})).toBeVisible();
 });
 
 for (const count of [2,8]) {

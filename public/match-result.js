@@ -3,8 +3,9 @@ import { SHOP } from '../src/game/progression.js';
 import { esc, glyph, seatCrest, toolButton } from './art.js';
 import { fighterPortrait, resolveFighterSkin } from './fighter-kit.js';
 import { finishPlace } from './finish-place.js';
+import { licenseGoal } from './progression-objectives.js';
 
-export function matchResult(view, viewerId, settlement) {
+export function matchResult(view, viewerId, settlement, profile) {
   const seat = view.players.findIndex(p => p.id === view.winnerId);
   const winner = view.players[seat];
   const own = winner?.id === viewerId;
@@ -26,6 +27,7 @@ export function matchResult(view, viewerId, settlement) {
     ${portrait}<div class="result-identity"><small>Match complete · Round ${esc(view.round)}${placing ? ' · Your finish · ' + esc(placing) : ''}</small><h2>${esc(title)}</h2><p>${details}</p></div>
     ${winner ? `<div class="result-health"><span>Survived with</span><strong>${esc(winner.hp)} <small>/ ${esc(winner.maxHp)} HP</small></strong><span class="vital-bar" aria-hidden="true"><i style="width:${Math.max(0,Math.min(100,100*winner.hp/winner.maxHp))}%"></i></span></div>` : ''}
     <div class="result-followup">${purse ? `<p class="result-purse"><img alt="" src="/assets/i-coin.png">${purse}</p>` : ''}
+      ${view.career ? licenseGoal(profile,true) : ''}
       <div class="result-actions">${toolButton('history','Battle log','scroll')}${view.career ? toolButton('outfitter','Outfitter','book') : ''}
         <button class="primary" data-ui="replay">Play again ${glyph('right')}</button></div></div></div>`;
 }

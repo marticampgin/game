@@ -142,7 +142,7 @@ export function battleHTML(view, viewerId, ui) {
     mine && view.phase === 'action' ? actionSelection(view, player, ui.action, ui.target) : null;
   const intent = ui.botIntent;
   const dock = end
-    ? matchResult(view, viewerId, ui.settlement)
+    ? matchResult(view, viewerId, ui.settlement, ui.careerProfile)
     : !mine
       ? waiting(view, player, active, intent)
       : selection

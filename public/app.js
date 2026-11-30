@@ -417,6 +417,7 @@ function renderBattle(v) {
     app,
     battleHTML(v, match.viewerId, {
       settlement: v.career && readProfile().lastSettlement?.runId === v.career.runId ? readProfile().lastSettlement : null,
+      careerProfile: v.career && readProfile(),
       action: choice,
       actionPage,
       target,
@@ -614,24 +615,24 @@ function settings() {
   <p>Armor reduces incoming damage before shields absorb it. Abilities recover at the start of your personal turn. Inspect a contender to see their build and status effects. Carried consumables stay secret until used.</p>
   <p>Every round gives each living contender a turn. Watch for announced arena events and increasing pressure in the Age of Chaos.</p>`);
 }
-async function openProgression(tab, origin = screen, fitting) {
+async function openProgression(tab, origin = screen, fitting, rewardId) {
   const view = origin === 'battle' ? current() : undefined;
   const career = view?.career;
   const fighter = view?.players.find(p => p.id === match.viewerId);
   const settlement = readProfile().lastSettlement;
   const masterySkinId = career && settlement?.runId === career.runId ? settlement.masterySkinId : undefined;
-  const opener = tab === 'skins' ? 'outfitter' : 'quests';
+  const opener = {skins:'outfitter',quests:'quests',rewards:'license'}[tab];
   const back = () => {
     if (origin === 'battle' && match) { setScreen('battle'); refreshBattle(); schedule(); }
     else menu();
-    app.querySelector('[data-ui="' + opener + '"]')?.focus({preventScroll:true});
+    (app.querySelector('[data-ui="' + opener + '"]') || app.querySelector('[data-ui="outfitter"]'))?.focus({preventScroll:true});
   };
   setScreen('progression');
   const start = epoch;
   try {
     const {mountProgression} = await import('./progression-ui.js');
     if (epoch === start) dispose = mountProgression(app,{
-      initialTab:tab, initialClassId:fitting?.classId || fighter?.classId, initialSkinId:fitting?.skinId || masterySkinId,
+      initialTab:tab, initialRewardId:rewardId, initialClassId:fitting?.classId || fighter?.classId, initialSkinId:fitting?.skinId || masterySkinId,
       initialTier:fitting?.tier, returnToPractice:!!fitting, career, onBack:back, onCue:impactSound,
       onPractice: initialFighter => openTool('sandbox',{
         initialFighter, onClose:() => openProgression('skins',origin,initialFighter),
@@ -828,6 +829,10 @@ document.addEventListener('click', (event) => {
       case 'outfitter':
         chime('select');
         openProgression(d.ui === 'quests' ? 'quests' : 'skins');
+        break;
+      case 'license':
+        chime('select');
+        openProgression('rewards',screen,undefined,d.value);
         break;
       case 'atlas':
       case 'sandbox':

@@ -2,7 +2,7 @@
 
 ## From an arena turn to an unlock
 
-A regular solo match or room snapshots each human contender’s reward licenses when it starts. Each human contender receives two personal objectives from the match quest catalog. Closing a draft, collecting a shard, using an ability, defending, scavenging or dealing actual damage to another contender’s health can advance the corresponding objective. Each completion pays its listed coins once. Selecting a quest carries no combat bonus. Damage against shields, overkill and damage from the arena do not count toward career damage.
+A regular solo match or room snapshots each human contender’s reward licenses when it starts. Each human receives two personal objectives. New matches draw from eight contracts for collecting Iron Shards, using abilities, defending, scavenging, damaging rivals, choosing draft rewards, rerolling or using a consumable as an action. Each completed contract pays coins once. Personal objectives grant currency only. Career damage counts health actually lost by a rival. A hidden reaction can save a contender without advancing the deliberate consumable contract.
 
 Lifetime milestones include the first completed match, 1,000 damage, ten wins and 12,000 damage. The journal exposes progress and the exact payout. A completed class match requires playing at least one personal turn and reaching elimination or the end of the match. A class’s twelfth completion awards its mastery outfit if it is still unowned. Players who prefer another class can save coins for that outfit instead.
 
@@ -17,7 +17,21 @@ Lifetime milestones include the first completed match, 1,000 damage, ten wins an
 | Trickster | Founder | Carnival Fox | Mirror Regent |
 | Artificer | Founder | Railway Smith | Stormglass Engineer |
 
-Six of the 54 reward entries require a license. Buying one adds it to eligible draws in subsequent matches. Rarity, class weighting, duplicates, prerequisites and slot limits still apply. Players can inspect the entire catalog in the Atlas and experiment in the Sandbox.
+Nine of the 63 reward entries require a license. A new player can build a shield discharge, freeze or shatter a rival, or scavenge for supplies with starter rewards. Each route has an optional licensed artifact.
+
+| License | Price | What it adds |
+| --- | ---: | --- |
+| Return Spring | 45 | Spending at least 8 shield in a strike earns a draft reroll. |
+| Meltwater Lens | 55 | Deliberately consuming or cleansing a status gives 5 shield per type. |
+| Crossroads Charm | 60 | Rerolling advances equipped ability cooldowns by 1. |
+
+The Quest journal and match result show the cheapest unowned license and how many more coins it needs. Open the reward in the Outfitter and choose **Track this reward** to save a different goal. Buying the tracked license returns the suggestion to the cheapest remaining one. Licenses enter the owner’s eligible draws in subsequent matches. Rarity, class weighting, duplicates, prerequisites and slot limits still apply.
+
+### Contract and price pacing
+
+The earlier eight-seat test saw just 2 of 84 assigned Trail Seekers scavenge twice. New tickets now ask for one Scavenge. Existing tickets retain the original assignments and target. Second Opinion can be completed with the reroll each contender starts with, and Travel Light pays for deliberately spending a consumable.
+
+With the `trade-routes-career` seed prefix and the ordinary bot policy, 56 duels (112 seats) paid a median of 40 objective coins. In 48 eight-player matches (384 seats), the median was 25. At eight seats, 25 of 96 assigned Trail Seekers earned their coins, 74 of 96 assigned Travel Light contracts paid, and 11 of 96 assigned Second Opinion contracts paid. The bots pursued their usual builds without chasing contracts. One first completion pays another 35 coins, so a first match at either median funds the player’s choice of one of these licenses. Reproduce the samples with `node scripts/playtest-roster.js 2 1 trade-routes-career` and `node scripts/playtest-roster.js 8 24 trade-routes-career`. The [original roster test](qa/roster-balance.md) records the previous contract rates.
 
 ### Damage pacing
 

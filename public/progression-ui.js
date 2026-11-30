@@ -1,16 +1,17 @@
 import { CLASSES, REWARDS } from '../src/game/catalog.js';
-import { SHOP, MASTERY_TARGET, MATCH_QUESTS, LIFETIME_QUESTS, newProfile, owns } from '../src/game/progression.js';
-import { readProfile, readCareerStatus, loadProfile, subscribeProfile, buyItem, equipSkin } from './career-client.js';
+import { SHOP, MASTERY_TARGET, MATCH_QUESTS, LIFETIME_QUESTS, newProfile, owns, nextLicense, isDraftUnlocked } from '../src/game/progression.js';
+import { readProfile, readCareerStatus, loadProfile, subscribeProfile, buyItem, equipSkin, trackReward } from './career-client.js';
 import { actionIcon, esc, glyph, rewardIcon } from './art.js';
 import { fighterModel, fighterPortrait, fighterKit, fighterLayout } from './fighter-kit.js';
 import { playArenaAction, playFittingPose } from './animation.js';
 import { createSkinPreview } from './skin-preview.js';
 import { reconcile } from './arena-render.js';
-import { coin, number, objectiveRows } from './progression-objectives.js';
+import { coin, number, objectiveRows, licenseGoal } from './progression-objectives.js';
+import { draftPartner } from './reward-links.js';
 export { objectiveRows };
 
 const roles = Object.values(CLASSES);
-const rewards = SHOP.filter(item => item.kind === 'reward');
+const rewards = SHOP.filter(item => item.kind === 'reward').sort((a,b) => a.price-b.price);
 const starterCount = Object.keys(REWARDS).length - rewards.length;
 const tabs = [['quests', 'Quests', 'atlas'], ['skins', 'Skins', 'mail'], ['rewards', 'Reward unlocks', 'chest']];
 const conditions = fighterLayout.health;
@@ -52,7 +53,7 @@ function masteryRow(role, profile) {
 
 function journal(profile, career) {
   const quests = LIFETIME_QUESTS.map(q => ({...q,value:profile.totals[q.metric] || 0,complete:profile.claimed.includes(q.id)}));
-  return `${matchQuests(career)}
+  return `<div class="pg-journal-top">${matchQuests(career)}${licenseGoal(profile)}</div>
     <div class="pg-journal-grid"><section class="pg-panel pg-lifetimes">
     <div class="pg-section-head"><h2>Lifetime quests</h2><small>${quests.filter(q => q.complete).length} / ${quests.length} complete</small></div>
     ${objectiveRows(quests)}</section>
@@ -131,6 +132,9 @@ function rewardPage(state, profile) {
   const item = rewards.find(i => i.id === state.rewardId) || rewards[0];
   if (!item) return '<section class="pg-panel"><h2>All rewards are available</h2></section>';
   const def = REWARDS[item.rewardId];
+  const companions = Object.values(REWARDS).filter(r => !r.exclusive && isDraftUnlocked(r.id,profile.unlocks))
+    .sort((a,b) => (b.sinceEdition || 1) - (a.sinceEdition || 1));
+  const partner = draftPartner(def,companions);
   return `<div class="pg-reward-layout"><section class="pg-panel pg-reward-list">
     <div class="pg-section-head"><h2>Draft collection</h2><small>${rewards.filter(i => paid(profile,i)).length} / ${rewards.length} unlocked</small></div>
     <p>${starterCount} rewards are available from the start. Unlock more for your future drafts.</p>
@@ -140,11 +144,15 @@ function rewardPage(state, profile) {
     </section><section class="pg-panel pg-reward-detail" aria-label="Reward details">
       <div class="pg-relic-stage">${rewardIcon(def)}</div><div class="pg-relic-information">
       <small class="pg-category">${esc(def.rarity)} · ${esc(def.category)}</small><h2>${esc(item.name)}</h2><p>${esc(def.description)}</p>
-      ${purchase(item,profile,state.busy)}</div></section></div>`;
+      ${partner ? `<div class="pg-partner"><small>Pairs with</small>${rewardIcon(partner)}<strong>${esc(partner.name)}</strong></div>` : ''}
+      ${purchase(item,profile,state.busy)}
+      ${!paid(profile,item) ? button(profile.trackedRewardId === item.id ? glyph('check') + ' Tracked reward' : 'Track this reward',
+        'track',item.id,'class="pg-track" aria-pressed="' + (profile.trackedRewardId === item.id) + '"' +
+        (state.busy || readCareerStatus() !== 'online' || profile.trackedRewardId === item.id ? ' disabled' : '')) : ''}</div></section></div>`;
 }
 
 /** Full-screen journal and shop. The live match displays objectiveRows directly. */
-export function mountProgression(host, {initialTab='quests', initialClassId, initialSkinId, initialTier, returnToPractice=false, career, onPractice, onCue, onBack} = {}) {
+export function mountProgression(host, {initialTab='quests', initialClassId, initialSkinId, initialRewardId, initialTier, returnToPractice=false, career, onPractice, onCue, onBack} = {}) {
   const abort = new AbortController();
   const {signal} = abort;
   const root = document.createElement('section');
@@ -153,8 +161,10 @@ export function mountProgression(host, {initialTab='quests', initialClassId, ini
   const classId = Object.hasOwn(CLASSES,initialClassId) ? initialClassId : roles[0].id;
   let profile = readProfile() || newProfile();
   const state = {tab:tabs.some(t => t[0] === initialTab) ? initialTab : 'quests',classId,rehearsal:'actions',
-    skinId:initialSkinId || profile.equipped[classId] || 'founder',tier:conditions.some(({id}) => id === initialTier) ? initialTier : 'healthy',rewardId:rewards[0]?.id,busy:false};
+    skinId:initialSkinId || profile.equipped[classId] || 'founder',tier:conditions.some(({id}) => id === initialTier) ? initialTier : 'healthy',
+    rewardId:initialRewardId || nextLicense(profile)?.id || rewards[0]?.id,busy:false};
   let message = '', issue = false, preview, fitting, queuedGesture = '', followEquipped = !initialSkinId;
+  let followGoal = !initialRewardId;
   host.replaceChildren(root);
 
   function render() {
@@ -222,6 +232,7 @@ export function mountProgression(host, {initialTab='quests', initialClassId, ini
   function refreshProfile(next) {
     if (next) profile = next;
     if (followEquipped) state.skinId = profile.equipped[state.classId] || 'founder';
+    if (followGoal) state.rewardId = nextLicense(profile)?.id || rewards[0]?.id;
     render();
   }
   const unsubscribe = subscribeProfile(refreshProfile);
@@ -257,7 +268,11 @@ export function mountProgression(host, {initialTab='quests', initialClassId, ini
     if (pg === 'outfit') pickClass(state.classId,value);
     if (pg === 'library') { preview?.cancel(); queuedGesture = ''; state.rehearsal = value; }
     if (pg === 'condition') state.tier = value;
-    if (pg === 'reward') state.rewardId = value;
+    if (pg === 'reward' || pg === 'license') {
+      followGoal = false;
+      state.rewardId = value;
+      state.tab = 'rewards';
+    }
     if (pg === 'mastery') {
       state.tab = 'skins';
       pickClass(value, SHOP.find(i => i.classId === value && i.mastery)?.skinId);
@@ -268,13 +283,19 @@ export function mountProgression(host, {initialTab='quests', initialClassId, ini
       else if (!stage.dataset.failed) performGesture(stage,value);
       return;
     }
-    if (pg === 'buy' || pg === 'equip') {
+    if (pg === 'buy' || pg === 'equip' || pg === 'track') {
+      if (state.tab === 'rewards') followGoal = false;
       state.busy = true;
-      const name = pg === 'buy' ? SHOP.find(i => i.id === value)?.name : outfits(state.classId).find(i => i.skinId === value)?.name;
+      const name = pg === 'equip' ? outfits(state.classId).find(i => i.skinId === value)?.name : SHOP.find(i => i.id === value)?.name;
       render();
       try {
-        profile = await (pg === 'buy' ? buyItem(value) : equipSkin(state.classId,value));
-        message = name + (pg === 'buy' ? ' unlocked.' : ' equipped.');
+        if (pg === 'track') {
+          profile = await trackReward(value);
+          message = 'Tracking ' + name + '.';
+        } else {
+          profile = await (pg === 'buy' ? buyItem(value) : equipSkin(state.classId,value));
+          message = name + (pg === 'buy' ? ' unlocked.' : ' equipped.');
+        }
       } catch (error) { message = error.message; issue = true; }
       finally { state.busy = false; }
     }
