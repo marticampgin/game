@@ -74,7 +74,7 @@ function armorFirst(state) {
   const bash=getActions(view,actor.id).find(a=>a.id==='bastion-bash');
   if (bash && !bash.disabled) {
     const targets=view.players.filter(p=>p.alive && p.id!==actor.id).map(p=>({
-      id:p.id, healthFraction:previewAction(view,actor.id,bash.id,p.id).healthDamage/p.hp
+      id:p.id, healthFraction:(previewAction(view,actor.id,bash.id,p.id).healthDamage ?? 0)/p.hp
     })).sort((a,b)=>b.healthFraction-a.healthFraction);
     return {type:'act',actionId:bash.id,targetId:targets[0].id};
   }

@@ -32,6 +32,14 @@ Cooldowns −{n}|Перезарядка: −$1
 Extra action once per turn|Раз за ход даёт ещё одно действие
 Rarity promotion chance at current armor: {n}%|Шанс повысить редкость при вашей броне: $1%
 Shield spent|Щит потрачен
+Bleed first: {n} shield lost|Сначала кровотечение: −$1 щита
+Bleed first: {n} health lost|Сначала кровотечение: −$1 здоровья
+Bleed interrupts this action before impact|Кровотечение прервёт действие до удара
+Bleed may interrupt this action|Кровотечение может прервать действие
+Bleed resolves before impact|Кровотечение срабатывает до удара
+A carried reaction can change the outcome|Реакция расходника может изменить исход
+Spend up to {n} shield after Bleed|После кровотечения расходуется до $1 щита
+A reroll requires {n} shield spent|Для смены наград нужно потратить не менее $1 щита
 {t} is ready|Готово: $1
 {t} · cooldown {n}|$1 · перезарядка: $2
 Cooldowns advanced: {n}|Ускорена перезарядка: $1

@@ -1,6 +1,6 @@
 import { CLASSES, DEFAULT_CONFIG, EVENTS, REWARDS, STATUSES } from './catalog.js';
 import { drawOffers, eligible, sample, seedNumber, shuffled } from './draft.js';
-import { assessHit, capacity, castCooldown, deal, executeEffects, findPlayer, fittingCount, grantReward, highCardReady, imitatedShield, imitatedStatus, previewSelfSupport, rawHit, receivedHealing, record, resolveDefend, restore, setStatus, shieldCost, spendConsumable, tickStatus, trigger } from './combat.js';
+import { assessHit, bleedBeforeStrike, capacity, castCooldown, deal, executeEffects, findPlayer, fittingCount, grantReward, highCardReady, imitatedShield, imitatedStatus, previewSelfSupport, rawHit, receivedHealing, record, resolveDefend, restore, setStatus, shieldCost, spendConsumable, tickStatus, trigger } from './combat.js';
 import { beginRecap, finishRecap, markBoundary, publicEvent, publicRecap, resumeRecap } from './recap.js';
 import { matchMilestones } from './match-history.js';
 import { careerSeat, careerView, countCareer } from './progression.js';
@@ -194,9 +194,44 @@ export function previewAction(state,playerId,actionId,targetId) {
   if (!def) return {text:'Action unavailable.'};
   const target = def.target === 'enemy' ? findPlayer(state,targetId) : p;
   if (!target || !target.alive || (def.target === 'enemy' && target === p)) return {text:'Select a living rival.'};
+  if (def.target === 'enemy' && p.statuses.bleed) return previewBleedingStrike(state,p,def,target);
+  return impactEstimate(state,p,def,target);
+}
+
+function previewBleedingStrike(state,p,def,target) {
+  const damage = p.bleedBeforeStrike ?? (p.sources && bleedBeforeStrike(state,p));
+  const shieldLoss = Math.min(p.shield,damage);
+  const hpLoss = damage - shieldLoss;
+  const lethal = hpLoss >= p.hp;
+  const low = hpLoss > 0 && p.hp-hpLoss <= 0.35*p.maxHp;
+  const couldReact = low && (!p.consumables || p.consumables.some(id => {
+    const reaction = REWARDS[id].reaction;
+    return reaction === 'wounded' || (lethal && reaction === 'lethal');
+  }));
+  if (lethal && !couldReact) return {damage:0,healthDamage:0,shieldDamage:0,text:'Bleed interrupts this action before impact'};
+  if (damage === undefined || couldReact) {
+    // A reaction can add shield, revive the owner or trigger Distillation
+    // between packets. Do not forecast its random shard or promise a payout.
+    const parts = [lethal ? 'Bleed may interrupt this action' : 'Bleed resolves before impact'];
+    const cost = def.effects?.find(effect => effect.spendShield);
+    if (cost) {
+      parts.push('Spend up to ' + cost.spendShield + ' shield after Bleed');
+      if (p.artifacts.includes('return-spring')) parts.push('A reroll requires ' + REWARDS['return-spring'].rules[0].minAmount + ' shield spent');
+    } else if (couldReact) parts.push('A carried reaction can change the outcome');
+    return {text:parts.join(' · ')};
+  }
+  const actor = {...p,shield:p.shield-shieldLoss,hp:p.hp-hpLoss};
+  const result = impactEstimate(state,actor,def,target);
+  const windup = [];
+  if (shieldLoss) windup.push('Bleed first: ' + shieldLoss + ' shield lost');
+  if (hpLoss) windup.push((shieldLoss ? '' : 'Bleed first: ') + hpLoss + ' health lost');
+  return {...result,text:[...windup,result.text].join(' · ')};
+}
+
+function impactEstimate(state,p,def,target) {
   const effect = def.effects?.find(e => ['hit','consumeHit'].includes(e.kind));
   if (effect) {
-    const slot = p.abilities.find(a => a.id === actionId);
+    const slot = p.abilities.find(a => a.id === def.id);
     const flags = {trueDamage:effect.trueDamage,direct:true};
     const hit = assessHit(state,target,rawHit(p,target,effect,slot),flags);
     let text = hit.healthDamage + ' health damage' + (hit.shieldDamage ? ' · ' + hit.shieldDamage + ' absorbed' : '');
@@ -349,7 +384,8 @@ export function viewMatch(state,viewerId=null) {
     ...(p.falseGuardTurn === p.personalTurn ? {falseGuardTurn:p.falseGuardTurn} : {}),
     ...(p.doomClock ? {doomClock:p.doomClock} : {}),
     consumableCount:p.consumables.length,abilityCapacity:capacity(state,p,'abilities'),consumableCapacity:capacity(state,p,'consumables'),
-    ...(p.id === viewerId ? {consumables:p.consumables,extraTurnRound:p.extraTurnRound} : {})
+    ...(p.id === viewerId ? {consumables:p.consumables,extraTurnRound:p.extraTurnRound,
+      ...(p.statuses.bleed ? {bleedBeforeStrike:bleedBeforeStrike(state,p)} : {})} : {})
   }));
   const upcoming = phase === 'finished' ? [] : [activeId,state.extraTurnId,...state.queue,...order].filter(id => id && findPlayer(state,id)?.alive);
   const recentActions = (state.recentActions || []).map(publicRecap);
@@ -493,7 +529,8 @@ export function botCommand(state) {
   const picks = [];
   for (const action of ready) {
     for (const target of action.target === 'enemy' ? enemies : [p]) {
-      const preview = previewAction(view,p.id,action.id,target.id);
+      // Issued solo tickets replay this policy. It scores the impact only.
+      const preview = impactEstimate(view,p,actionDefinition(view,p,action.id),target);
       const r = REWARDS[action.id];
       let score = 0;
       if (action.target === 'enemy') {

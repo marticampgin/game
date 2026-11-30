@@ -399,12 +399,24 @@ export function previewSelfSupport(player,reward,edition=currentRulesEdition) {
   };
 }
 
+function statusContributors(p,key) {
+  const contributors = new Map();
+  for (const group of p.sources[key] || []) contributors.set(group.id,(contributors.get(group.id) || 0) + group.amount);
+  return contributors;
+}
+
+// Armor rounds each author's packet independently. The owner's HUD only
+// needs the total entering its defenses, never the contributor identities.
+export function bleedBeforeStrike(state,p) {
+  let damage = 0;
+  for (const amount of statusContributors(p,'bleed').values()) damage += assessHit(state,p,amount).damage;
+  return damage;
+}
+
 export function tickStatus(state,p,key) {
   if (!p.alive || !p.statuses[key]) return;
   const label = STATUSES[key].name;
-  // Resolve one damage packet per author, keeping healing and kill attribution intact.
-  const contributors = new Map();
-  for (const group of p.sources[key] || []) contributors.set(group.id,(contributors.get(group.id) || 0) + group.amount);
+  const contributors = statusContributors(p,key);
   let lastPacket;
   for (const [id,amount] of contributors) {
     if (!p.alive) break;

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { makeExperiment } from '../public/sandbox.js';
-import { sandboxEdit } from '../src/game/index.js';
+import { applyCommand, sandboxEdit } from '../src/game/index.js';
 
 async function playPreset(page, {preset, seed, seats, language}) {
   await page.goto('/');
@@ -100,4 +100,31 @@ test('a single Russian reroll reports both paid relics and only the skills it re
   await expect(receipt).toContainText('Снова доступны: 1');
   await expect(receipt).toBeInViewport({ratio:1});
   await expect(page.locator('.draft-confirm')).toBeInViewport({ratio:1});
+});
+
+test('a bleeding attacker previews the shield trade before the real discharge resolves', async ({page}) => {
+  let state = makeExperiment('discharge','starfall',2);
+  state = sandboxEdit(state,{type:'stat',playerId:'experimenter',stat:'shield',value:8});
+  state = sandboxEdit(state,{type:'status',playerId:'experimenter',status:'bleed',value:2});
+  state = applyCommand(state,'experimenter',{type:'pick',rewardId:'astral-shard'});
+  await page.setViewportSize({width:1280,height:720});
+  await page.goto('/');
+  await page.evaluate(s => sessionStorage.setItem('rift-solo',JSON.stringify({state:s,viewerId:'experimenter'})),state);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.locator('[data-action="bulwark-discharge"]').click();
+  const preview = page.locator('.command-estimate .preview');
+  await expect(preview).toContainText(/Bleed/i);
+  await expect(preview).toContainText('Spend 6 shield');
+  await expect(preview).not.toContainText('Gain 1 draft reroll');
+  const before = await savedHero(page);
+  await page.locator('[data-execute="bulwark-discharge"]').click();
+  await expect(page.locator('.recap-handoff')).toBeVisible();
+  const payments = await page.evaluate(() => {
+    const {state} = JSON.parse(sessionStorage.getItem('rift-solo'));
+    return state.recentActions.find(a => a.actionId === 'bulwark-discharge').events
+      .filter(e => (e.cause === 'bleed' && e.shieldDamage) || e.shieldSpent)
+      .map(e => e.shieldSpent || e.shieldDamage);
+  });
+  expect(payments).toEqual([2,6]);
+  expect((await savedHero(page)).rerolls).toBe(before.rerolls);
 });

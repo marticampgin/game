@@ -84,10 +84,50 @@ test('holding a shield, losing it to damage, and an interrupted discharge never 
   p.hp=1;
   p.shield=8;
   executeEffects(state,rival,p,[{kind:'status',key:'bleed',amount:30}]);
+  assert.match(forecast(state,'bulwark-discharge').text,/Bleed interrupts this action/);
   const next=act(state,'bulwark-discharge');
   assert.ok(!next.players.find(q=>q.id===p.id).alive);
   assert.equal(events(next).some(e=>e.shieldSpent || e.sourceRewardId==='return-spring'),false);
   assert.equal(next.players.find(q=>q.id===p.id).abilities.at(-1).cooldown,0);
+});
+
+test('Bleed rounds per author before forecasting a shield discharge and its reroll threshold',()=>{
+  for (const split of [false,true]) {
+    const state=table(), p=current(state), rival=other(state);
+    for (const id of ['bulwark-discharge','return-spring']) grantReward(state,p,id);
+    p.shield=9;
+    p.armor=state.config.armorConstant;
+    const inflict = source => executeEffects(state,source,p,[{kind:'status',key:'bleed',amount:1}],{label:'Blood Cleave'});
+    inflict(rival);
+    inflict(split ? p : rival);
+    const packetDamage=split ? 2 : 1;
+    assert.equal(viewMatch(state,p.id).players.find(x=>x.id===p.id).bleedBeforeStrike,packetDamage);
+    assert.equal(viewMatch(state,rival.id).players.find(x=>x.id===p.id).bleedBeforeStrike,undefined);
+    const before=forecast(state,'bulwark-discharge');
+    assert.match(before.text,new RegExp('Bleed first: '+packetDamage+' shield lost'));
+    assert.equal(before.shieldSpent,9-packetDamage);
+    assert.equal(before.text.includes('Gain 1 draft reroll'),!split);
+    const rows=events(act(state,'bulwark-discharge'));
+    assert.equal(rows.find(e=>e.shieldSpent)?.shieldSpent,before.shieldSpent);
+    assert.equal(rows.some(e=>e.sourceRewardId==='return-spring'),!split);
+  }
+});
+
+test('pre-strike threshold and revival reactions keep the shield payment conditional',()=>{
+  const state=table(), p=current(state), rival=other(state);
+  for (const id of ['bulwark-discharge','return-spring','emergency-ward']) grantReward(state,p,id);
+  executeEffects(state,rival,p,[{kind:'status',key:'bleed',amount:3}],{label:'Blood Cleave'});
+  p.hp=20;
+  let forecasted=forecast(state,'bulwark-discharge');
+  assert.match(forecasted.text,/Spend up to 16 shield after Bleed/);
+  assert.match(forecasted.text,/requires 8 shield spent/);
+  assert.equal(forecasted.shieldSpent,undefined);
+  assert.equal(events(act(state,'bulwark-discharge')).find(e=>e.shieldSpent)?.shieldSpent,16);
+  p.hp=1;
+  grantReward(state,p,'second-breath');
+  forecasted=forecast(state,'bulwark-discharge');
+  assert.match(forecasted.text,/Bleed may interrupt/);
+  assert.ok(events(act(state,'bulwark-discharge')).some(e=>e.type==='revival'));
 });
 
 test('two Chill can be cashed out now or converted to Freeze, and Meltwater pays only once per consumed type',()=>{
