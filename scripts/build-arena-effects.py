@@ -238,7 +238,14 @@ def ward_plates(draw, phase, colors, impact):
             return round(x+dx*math.cos(t)-dy*math.sin(t)),round(y+dx*math.sin(t)+dy*math.cos(t))
         pts = [corner(-w,-h),corner(w,-h),corner(w,h*.4),corner(0,h*1.5),corner(-w,h*.5)]
         draw.polygon(pts,fill=mid,outline=dark)
-        draw.line(pts[:2],fill=light)
+        # A fluted brass edge surrounds enameled steel with a darker turned lip.
+        # The facets stay legible where the ring crosses a bright costume.
+        crest = corner(0,-h*.62)
+        draw.polygon([pts[1],pts[2],pts[3],crest],fill='#577378')
+        draw.line([pts[4],pts[3],pts[2]],fill='#3f505b')
+        draw.line([pts[0],pts[1]],fill='#bd935f')
+        draw.line([pts[0],crest,pts[3]],fill='#97c7b7')
+        draw.point(crest,fill=light)
         if .21 < phase < .75:
             draw.line([corner(-1,-h-1),corner(-1,-h-4)],fill='#94c4ae')
 

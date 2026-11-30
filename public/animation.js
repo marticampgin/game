@@ -603,7 +603,7 @@ export function playArenaAction(arena, recap, options = {}) {
       );
       tween(floor, shadow, duration);
       // Dust marks the push-off and landing rather than following the character.
-      const pushTime = score.track === 'bash' ? 267 : score.track === 'cleave' ? 241 : 147;
+      const pushTime = {bash:267, cleave:241, 'ward-discharge':304, icebreak:214}[score.track] ?? 147;
       at(pushTime, () =>
         imprint('dust', centerX(start) - dir * start.w * 0.21, start.y + start.h * 0.97, start.w * 0.62, 285),
       );

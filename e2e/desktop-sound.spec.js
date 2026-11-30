@@ -10,7 +10,7 @@ test('class signatures and wooden, metal and glass impacts render distinct audib
   const samples = await page.evaluate(async () => {
     const { playContactSound } = await import('/combat-sound.js');
     const results = [];
-    for (const [action, role, effect] of [
+    for (const [action, role, effect, type='damage', amount=21] of [
       ['bastion-bash', 'guardian', 'bastion'],
       ['attack', 'guardian', 'slash'],
       ['venom-flask', 'alchemist', 'venom'],
@@ -18,9 +18,13 @@ test('class signatures and wooden, metal and glass impacts render distinct audib
       ['soul-tithe', 'necromancer', 'doom'],
       ['mirror-feint', 'trickster', 'slash'],
       ['rivet-drive', 'artificer', 'bastion'],
+      ['bulwark-discharge', 'artificer', 'ward-draw','shield',-12],
+      ['bulwark-discharge', 'artificer', 'ward-impact'],
+      ['thawhammer', 'chronomancer', 'rime-crack','status',2],
+      ['thawhammer', 'chronomancer', 'rime-shatter'],
     ]) {
       const audio = new OfflineAudioContext(1, 20000, 48000);
-      playContactSound(audio, { action, role, effect, event: { type: 'damage', amount: 21 }, first: true });
+      playContactSound(audio, { action, role, effect, event: {type,amount}, first:type==='damage' });
       const samples = (await audio.startRendering()).getChannelData(0);
       let peak = 0,
         energy = 0,

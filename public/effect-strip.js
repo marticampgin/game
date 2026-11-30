@@ -90,6 +90,8 @@ export function effectLabel(event) {
     return changes.join(' · ');
   }
   if (event.type === 'shield') return (event.amount < 0 ? '−' : '+') + Math.abs(event.amount) + ' shield';
+  if (event.type === 'status' && ['consumed','cleansed'].includes(event.statusChange) && event.amount > 0)
+    return '×' + event.amount;
   if (event.type === 'stat' && event.statKey === 'rerolls') return rerollLabel(event.amount);
   if (event.type === 'heal' || event.type === 'revival') return '+' + event.amount + ' HP';
   return '';

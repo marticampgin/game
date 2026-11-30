@@ -194,4 +194,17 @@
   .command-deck:has(.action-choice:nth-child(5), .action-pages) {
     padding-block: clamp(4px, .36vw, 7px);
   }
+  /* Keep a long technique intact while adjacent short names share the space. */
+  .command-deck:has(.action-choice:nth-child(5)) {
+    grid-template-columns: minmax(0,.69fr) minmax(0,1.67fr) minmax(0,1.27fr);
+  }
+  .command-deck .action-grid {
+    grid-template-columns: repeat(var(--command-count), minmax(min-content,1fr));
+    column-gap: clamp(5px,.58vw,11px);
+  }
+  .command-icon { contain: inline-size; }
+  .command-name { overflow-wrap: normal; text-wrap: balance; }
+  .action-grid:has(.action-choice:nth-child(5)) .command-name {
+    font-size: clamp(13px,1.02vw,18px);
+  }
 }

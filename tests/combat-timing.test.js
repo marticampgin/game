@@ -1,6 +1,28 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { combatTiming } from '../public/combat-timing.js';
+import { resourceConversion } from '../public/combat-motion.js';
+import { effectLabel, groupedTargets } from '../public/effect-strip.js';
+
+test('a conversion requires the acting fighter to actually pay the matching cost before contact', () => {
+  const hit = {type:'damage',timing:'action',actorId:'a',targetId:'b',amount:7};
+  const spend = {type:'shield',timing:'action',actorId:'a',targetId:'a',amount:-4,shieldSpent:4};
+  const consume = {type:'status',timing:'action',actorId:'a',targetId:'b',cause:'chill',statusChange:'consumed',amount:1};
+  for (const [move, cost, expected] of [['ward-discharge',spend,'ward-impact'],['icebreak',consume,'rime-shatter']]) {
+    const detect = events => resourceConversion(move,{actorId:'a',targetId:'b',events},hit);
+    assert.equal(detect([cost,hit]).impact,expected);
+    for (const packets of [[hit], [hit,cost], [{...cost,timing:'turn'},hit], [{...cost,actorId:'b'},hit],
+      [{...cost,targetId:cost.targetId==='a'?'b':'a'},hit], [{...cost,amount:0},hit]]) {
+      assert.equal(detect(packets),undefined);
+    }
+  }
+  assert.equal(resourceConversion('ward-discharge',{events:[]},undefined),undefined);
+  assert.equal(effectLabel(spend),'−4 shield');
+  assert.equal(effectLabel(consume),'×1');
+  const [summary] = groupedTargets([spend,{type:'shield',amount:5,targetId:'a'},
+    {type:'stat',statKey:'rerolls',amount:1,targetId:'a'}]);
+  assert.deepEqual(summary.values,['−4 shield','+5 shield','+1 reroll']);
+});
 
 test('BLEED, lifesteal and the target hit keep their order with the blow on contact', () => {
   const bleed = { actorId: 'rival', targetId: 'self', type: 'damage', timing: 'action' };
