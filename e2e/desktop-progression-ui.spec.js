@@ -146,11 +146,13 @@ for (const lang of ['en','ru']) {
     await expect(page.locator('[data-pg="track"]')).toHaveAttribute('aria-pressed','true');
     await page.locator('[data-pg="tab"][data-value="quests"]').click();
     await expect(goal).toContainText(lang==='ru' ? 'Не хватает монет: 55' : '55 more coins needed');
+    await expect(goal.locator('progress')).toHaveAttribute('value','0');
     await page.screenshot({path:testInfo.outputPath('journal-'+lang+'.png')});
     const balance=await earn(request,key,item.price);
     await page.reload();
     await page.locator('[data-ui="quests"]').click();
     await expect(goal).toContainText(lang==='ru' ? 'Можно открыть' : 'Ready to unlock');
+    await expect(goal.locator('progress')).toHaveAttribute('value',String(item.price));
     await expect(goal).toContainText(name);
     await goal.click();
     await expect(page.locator('.pg-reward-grid [aria-pressed=true]')).toHaveAttribute('data-value',item.id);
@@ -167,6 +169,10 @@ for (const lang of ['en','ru']) {
     expect(saved.unlocks).toContain(item.id);
     await page.locator('[data-pg="tab"][data-value="quests"]').click();
     await expect(goal).toHaveAttribute('data-value','return-spring');
+    await page.locator('[data-pg="back"]').click();
+    await page.locator('[data-ui="lobby"]').click();
+    await page.getByRole('button',{name:lang==='ru' ? 'Начать матч' : 'Start match'}).click();
+    await expect.poll(()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem('rift-solo'))?.state.career?.seats.p1.unlocks)).toContain(item.id);
     expect(issues).toEqual([]);
   });
 }

@@ -10,9 +10,12 @@ export function licenseGoal(profile, inMatch = false) {
   if (!item) return '';
   const short = Math.max(0,item.price - profile.coins);
   const open = inMatch ? 'data-ui="license"' : 'data-pg="license"';
+  // The result uses the single-line coin shortfall. The journal has room for
+  // the same wallet value against the full price of the selected license.
+  const meter = inMatch ? '' : `<progress aria-label="${esc(item.name)} progress" value="${item.price-short}" max="${item.price}"></progress>`;
   return `<button type="button" class="pg-license-goal" ${open} data-value="${esc(item.id)}">
     ${rewardIcon(REWARDS[item.rewardId])}<span class="pg-goal-copy"><small>${item.id === profile.trackedRewardId ? 'Tracked reward' : 'Next unlock'}</small>
-    <strong>${esc(item.name)}</strong><span>${short ? number(short) + ' more coins needed' : 'Ready to unlock'}</span></span>${glyph('right')}</button>`;
+    <strong>${esc(item.name)}</strong><span>${short ? number(short) + ' more coins needed' : 'Ready to unlock'}</span>${meter}</span>${glyph('right')}</button>`;
 }
 
 export function objectiveRows(objectives) {

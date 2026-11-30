@@ -52,6 +52,7 @@
 .pg-goal-copy > small { font:600 13px/1.15 var(--body); color:#e3c58e; }
 .pg-goal-copy > strong { font:600 21px/1.05 var(--display); color:#ffe7c2; }
 .pg-goal-copy > span { font:500 14px/1.15 var(--body); color:#d9c7b6; }
+.pg-goal-copy > progress { margin-top:4px; }
 .pg-license-goal > svg { width:14px; height:14px; color:#e1bf8d; }
 .pg-screen .pg-track { display:flex; align-items:center; gap:6px; width:fit-content; margin-top:12px; padding:5px 10px; border:1px solid #8a6a53; background:#30252b; color:#f1d5ac; font:500 15px/1.25 var(--body); }
 .pg-track:enabled:hover,.pg-track:focus-visible { border-color:#d4ad74; color:#ffe9be; }
