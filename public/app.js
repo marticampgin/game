@@ -10,7 +10,7 @@ import { historyHTML, filterHistory, refreshHistory } from './history.js';
 import { planBotStep } from './pacing.js';
 import { actionVisual, healthBand, playArenaAction, preloadArenaSkins, preloadBattleOrder, warmActiveFighter } from './animation.js';
 import { playFighterEnding } from './fighter-endings.js';
-import { glyph, esc } from './art.js';
+import { glyph, esc, setShieldReserve } from './art.js';
 import { playContactSound } from './combat-sound.js';
 import { mountLobby, resumeLobby, roomRequest as request } from './lobby.js';
 
@@ -275,6 +275,7 @@ function refreshBattle() {
     if (innerWidth <= 700 && arena.getBoundingClientRect().bottom < innerHeight / 2)
       arena.scrollIntoView({ block: 'center', behavior: 'instant' });
     const hp = new Map(old.players.map((p) => [p.id, p.hp]));
+    const shields = new Map(old.players.map(p => [p.id, p.shield || 0]));
     const conditions = new Map(old.players.map(p => [p.id, { ...p.statuses }]));
     const showBeat = continuation || hasEffects || action.events.length > 6
       ? mountEffectStrip(shell.querySelector('.turn-resolution'), action, old.players) : undefined;
@@ -324,6 +325,9 @@ function refreshBattle() {
         else if (event.type === 'revival') value = event.amount;
         else if (event.type === 'elimination') value = 0;
         hp.set(p.id, value);
+        const shieldDelta = event.type === 'damage' ? -(event.shieldDamage || 0) : event.type === 'shield' ? event.amount || 0 : 0;
+        const shield = Math.max(0, shields.get(p.id) + shieldDelta);
+        shields.set(p.id, shield);
         const option = shell.querySelector('#target-select option[value="' + CSS.escape(p.id) + '"]');
         if (option) {
           const health = value + ' / ' + p.maxHp;
@@ -334,10 +338,12 @@ function refreshBattle() {
           }
         }
         if (p.id === old.activeId) {
-          const station = shell.querySelector('.command-player');
+          const station = shell.querySelector('.command-player,.watch-fighter');
           if (station) {
-            station.querySelector('.command-hp b').textContent = value + ' / ' + p.maxHp;
-            station.querySelector('.command-health i').style.width = (100 * value) / p.maxHp + '%';
+            const bar = station.querySelector('.command-health i');
+            station.querySelector('.command-hp b,.watch-hp').textContent = value + ' / ' + p.maxHp + (bar ? '' : ' HP');
+            if (bar) bar.style.width = (100 * value) / p.maxHp + '%';
+            setShieldReserve(station.querySelector('.shield-reserve'), value > 0 ? shield : 0);
           }
         }
         const seat = arena.querySelector('[data-seat="' + CSS.escape(p.id) + '"]');
@@ -351,6 +357,7 @@ function refreshBattle() {
           }
           seat.querySelector('.vital-bar i').style.width = (100 * value) / p.maxHp + '%';
           seat.querySelector('.fighter-hp').textContent = value + ' / ' + p.maxHp;
+          setShieldReserve(seat.querySelector('.shield-reserve'), value > 0 ? shield : 0);
           const tier = healthBand({ hp: value, maxHp: p.maxHp, alive: value > 0 });
           seat.querySelector('.arena-sprite').dataset.tier = tier;
           if (p.id === action.actorId) arena.querySelector('.arena-fx-actor .arena-sprite').dataset.tier = tier;

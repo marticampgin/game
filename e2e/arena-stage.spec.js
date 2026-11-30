@@ -10,12 +10,14 @@ function ring(seats) {
     bot: false,
   }));
   const state = createMatch({ seed: 'seat-layout', players });
+  // Substantial late-round reserves still share a single line with ordinary HP.
+  for (const [i,p] of state.players.entries()) p.shield = i % 3 === 0 ? 0 : i * 114;
   state.offers = ['iron-shard', 'fang-shard', 'heartwood'];
   return { state, viewerId: state.activeId };
 }
 
 function obstructedFighters() {
-  return Array.from(document.querySelectorAll('.fighter-main, .fighter-title, .fighter-hp')).flatMap((label) => {
+  return Array.from(document.querySelectorAll('.fighter-main, .fighter-title, .fighter-hp, .fighter-vitals .shield-reserve:not([hidden])')).flatMap((label) => {
     const box = label.getBoundingClientRect();
     const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
     const seat = label.closest('[data-seat]');

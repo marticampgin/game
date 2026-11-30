@@ -14,8 +14,9 @@ function encounter(count, build, charged) {
   const owner = state.activeId, rival = players.find(p => p.id !== owner).id;
   for (const rewardId of [build.move, build.relic])
     state = sandboxEdit(state,{type:'grant',playerId:owner,rewardId});
-  state = build.actor ? sandboxEdit(state,{type:'stat',playerId:owner,stat:'shield',value:charged ? 14 : 0})
+  state = build.actor ? sandboxEdit(state,{type:'stat',playerId:owner,stat:'shield',value:charged ? 20 : 0})
     : sandboxEdit(state,{type:'status',playerId:rival,status:'chill',value:charged ? 2 : 0});
+  if (charged) state = sandboxEdit(state,{type:'stat',playerId:rival,stat:'shield',value:count===8 ? 36 : 3});
   // A stat shard avoids introducing an unrelated passive reaction on this turn.
   state.offers = ['iron-shard','heartwood','astral-shard'];
   state = applyCommand(state,owner,{type:'pick',rewardId:'iron-shard'});
@@ -33,25 +34,35 @@ async function open(page, count, build, charged, reduced = false) {
   await page.evaluate(async players => (await import('/animation.js')).preloadArenaSkins(players),scene.state.players);
   await page.locator('[data-action="'+build.move+'"]').click();
   await page.locator('#target-select').selectOption(scene.rival);
-  await page.evaluate(() => {
+  await page.evaluate(({owner,rival}) => {
     const records = window.payoffRead = {effects:[], trail:[]}, seen = new WeakSet();
+    const shield = selector => {
+      const node=document.querySelector(selector+' .shield-reserve');
+      return node && !node.hidden ? Number(node.querySelector('[data-shield-count]').textContent) : 0;
+    };
     new MutationObserver(() => {
       for (const el of document.querySelectorAll('.arena-fx-burst[data-recipient],.effect-receipt')) {
         if (seen.has(el)) continue;
         seen.add(el);
         if (el.matches('.effect-receipt')) records.trail.push(el.textContent);
         else records.effects.push({id:el.dataset.effect, seat:el.dataset.recipient, time:performance.now(),
+          ownerShield:shield('[data-seat="'+owner+'"]'), rivalShield:shield('[data-seat="'+rival+'"]'), hudShield:shield('.command-player'),
           animated:getComputedStyle(el).animationName !== 'none'});
       }
     }).observe(document.querySelector('.battle-shell'),{childList:true,subtree:true});
-  });
+  }, {owner:scene.owner,rival:scene.rival});
   return scene;
 }
 
 for (const [key,build] of Object.entries(builds)) {
   for (const count of [2,8]) {
     test(key + ' payoff shows its source, passive and hit in a '+count+'-seat PC battle', async ({page}) => {
-      const {owner,rival,after} = await open(page,count,build,true);
+      const {owner,rival,state,after} = await open(page,count,build,true);
+      const plate = id => page.locator('[data-seat="'+id+'"] .shield-reserve');
+      if(build.actor) {
+        await expect(plate(owner).locator('[data-shield-count]')).toHaveText('20');
+        await expect(page.locator('.command-hp .shield-reserve')).toBeVisible();
+      }
       await page.locator('[data-execute="'+build.move+'"]').click();
       await expect(page.locator('.recap-handoff')).toBeVisible();
       const read = await page.evaluate(() => window.payoffRead);
@@ -59,6 +70,13 @@ for (const [key,build] of Object.entries(builds)) {
       expect(read.effects[1].time-read.effects[0].time).toBeGreaterThan(390);
       expect(read.trail.join(' | ')).toContain(build.actor ? 'Return Spring' : 'Meltwater Lens');
       const receiver = after.players.find(p => p.id === rival);
+      expect(read.effects[0].rivalShield).toBe(state.players.find(p=>p.id===rival).shield);
+      const startingShield = state.players.find(p=>p.id===owner).shield;
+      const reserves = build.actor ? [startingShield-16,startingShield-16] : [startingShield,startingShield+5];
+      expect(read.effects.map(e=>[e.ownerShield,e.hudShield])).toEqual(reserves.map(value=>[value,value]));
+      expect(read.effects[1].rivalShield).toBe(receiver.shield);
+      if(receiver.shield) await expect(plate(rival).locator('[data-shield-count]')).toHaveText(String(receiver.shield));
+      else await expect(plate(rival)).toBeHidden();
       await expect(page.locator('[data-seat="'+rival+'"] .fighter-hp')).toHaveText(receiver.hp+' / '+receiver.maxHp);
     });
   }
@@ -81,6 +99,8 @@ test('reduced motion keeps the actual shield cost visible and Skip settles the f
   await page.locator('[data-ui="skip-effects"]').press('Enter');
   await expect(page.locator('.arena-fx')).toHaveCount(0);
   const receiver = after.players.find(p => p.id === rival);
+  await expect(page.locator('[data-seat="'+owner+'"] [data-shield-count]')).toHaveText('4');
+  await expect(page.locator('[data-seat="'+rival+'"] [data-shield-count]')).toHaveText(String(receiver.shield));
   await expect(page.locator('[data-seat="'+rival+'"] .fighter-hp')).toHaveText(receiver.hp+' / '+receiver.maxHp);
   await expect(page.locator('[data-ui="toggle-recap"]')).toBeFocused();
 });

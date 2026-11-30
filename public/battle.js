@@ -2,7 +2,7 @@ import { CLASSES, REWARDS, STATUSES, currentAttack, getActions, rewardInMatch } 
 import { talentState } from '/src/game/talent-state.js';
 import { wornGear } from './worn-gear.js';
 import { fighterModel, fighterPortrait, resolveFighterSkin } from './fighter-kit.js';
-import { actionIcon, modifierName, rewardIcon, seatCrest, glyph, esc, toolButton as tool } from './art.js';
+import { actionIcon, modifierName, rewardIcon, seatCrest, shieldReserve, glyph, esc, toolButton as tool } from './art.js';
 import { actionDock } from './command.js';
 import { fighterSpriteHTML } from './animation.js';
 import { statusBankHTML } from './effect-strip.js';
@@ -60,9 +60,9 @@ function combatant(p, index, view, viewerId, selection, intent) {
       <span class="foot-ring" aria-hidden="true"></span><span class="fighter-art">${fighterSpriteHTML(p, {victory:champion})}</span>
       <span class="fighter-panel" id="vitals-${esc(p.id)}"><strong class="fighter-title">${seatCrest(index)}${esc(p.name)}</strong>
         <span class="vital-bar" aria-hidden="true"><i style="width:${hp}%"></i></span>
-        <span class="fighter-hp">${p.alive ? p.hp + ' / ' + p.maxHp : 'Out'}</span>
+        <span class="fighter-vitals"><span class="fighter-hp">${p.alive ? p.hp + ' / ' + p.maxHp : 'Out'}</span>${shieldReserve(p.alive ? p.shield : 0)}</span>
         <span class="seat-conditions" aria-hidden="true">${liveEffects ? statusBankHTML(p.statuses) : ''}</span>
-        <span class="sr-turn">${esc(details)}${liveEffects && p.shield ? ' · ' + p.shield + ' shield' : ''}</span>
+        <span class="sr-turn">${esc(details)}</span>
       </span>
     </button><button type="button" class="fighter-info" data-person-name="${esc(p.name)}" data-inspect="${esc(p.id)}" aria-label="Inspect ${esc(p.name)}" title="${esc(p.name + ' · ' + details)}"><span aria-hidden="true">i</span></button>
   </article>`;
@@ -122,10 +122,10 @@ function waiting(view, player, active, intent) {
   const waitLabel = !player.alive ? survivors + ' contenders remain'
     : waitingTurns === 1 ? 'You act next' : waitingTurns > 1 ? 'Your turn in ' + waitingTurns + ' turns' : 'Awaiting turn order';
   const seat = view.players.findIndex(p => p.id === active.id);
-  return `<div class="watch"><button type="button" class="watch-fighter" data-inspect="${esc(active.id)}" aria-label="Inspect acting contender ${esc(active.name)}">
+  return `<div class="watch"><button type="button" class="watch-fighter" data-inspect="${esc(active.id)}" aria-label="Inspect acting contender ${esc(active.name)}" aria-describedby="vitals-${esc(active.id)}">
     <span class="command-portrait"><img src="${fighterPortrait(active)}" alt="">${seatCrest(seat)}</span>
     <span><small>${player.alive ? 'Rival turn' : 'Spectating'} · ${esc(CLASSES[active.classId].name)}</small><strong>${esc(active.name)}</strong>
-    <span class="watch-hp">${active.hp} / ${active.maxHp} HP</span></span></button>
+    <span class="watch-vitals"><span class="watch-hp">${active.hp} / ${active.maxHp} HP</span>${shieldReserve(active.shield)}</span></span></button>
     <div class="watch-choice"><span class="watch-cue" aria-hidden="true">${cue}</span><div>
     <ol aria-label="Turn steps"><li ${drafting ? 'aria-current="step"' : ''}>Draft</li><li ${!drafting ? 'aria-current="step"' : ''}>Act</li></ol>
     <p>${preparing}</p></div></div>

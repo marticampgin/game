@@ -52,6 +52,16 @@ export function glyph(name) {
 }
 export const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+export function shieldReserve(amount) {
+  return '<span class="shield-reserve" title="Shield"' + (amount > 0 ? '' : ' hidden') +
+    '><span class="sr-turn">Shield </span><span data-shield-count>' + esc(amount || 0) + '</span></span>';
+}
+
+export function setShieldReserve(node, amount) {
+  node.hidden = amount <= 0;
+  node.querySelector('[data-shield-count]').textContent = amount;
+}
+
 export function toolButton(id, label, icon) {
   return `<button type="button" class="tool-btn" data-ui="${esc(id)}" title="${esc(label)}" aria-label="${esc(label)}">${glyph(icon)}<span>${esc(label)}</span></button>`;
 }

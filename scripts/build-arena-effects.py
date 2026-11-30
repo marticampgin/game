@@ -367,9 +367,26 @@ def signature_props():
             d.line((x,frame*12+y,x+2,frame*12+y),fill='#edffe0',width=2)
     sheet.save(OUT/'soul-thread.png',optimize=True)
 
+def reserve_emblem():
+    # This sits beside a number at native size: retain the rim and central
+    # ridge that disappear when the larger Defend illustration is reduced.
+    rows = [
+        '....aaa....', '..aalllaa..', 'aalllmlllaa', 'almmmmbbbla',
+        'almmmmbbbla', 'almmmmbbbla', 'almmmmbbbla', '.almmmbbla.',
+        '.allmmbbla.', '..almmbla..', '...allla...', '....ala....', '.....a.....',
+    ]
+    inks = {'a':'#253549','l':'#c8eaff','m':'#74b8d8','b':'#477b9a'}
+    image = Image.new('RGBA',(11,13))
+    draw = ImageDraw.Draw(image)
+    for y,row in enumerate(rows):
+        for x,color in enumerate(row):
+            if color in inks: draw.point((x,y),fill=inks[color])
+    image.save(OUT/'shield-reserve.png',optimize=True)
+
 
 if __name__ == '__main__':
     signature_props()
+    reserve_emblem()
     sheet=Image.new('RGBA',(64*CELLS,64*len(PALETTES)))
     for row,(kind,colors) in enumerate(PALETTES.items()):
         for col in range(CELLS): sheet.paste(impact(kind,col,colors),(col*64,row*64))

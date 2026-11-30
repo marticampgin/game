@@ -286,6 +286,7 @@ body[data-screen='battle'] > .topbar {
   height: var(--sprite-size);
   transform: translate(-50%, -100%);
   z-index: var(--depth);
+  pointer-events: none;
 }
 .fighter-main {
   display: block;
@@ -296,6 +297,15 @@ body[data-screen='battle'] > .topbar {
   padding: 0;
   color: #fff2de;
   position: relative;
+}
+/* The transparent corners of a nearer fighter's square can cover a rear
+   nameplate. Keep the body, nameplate and inspection button independently hittable. */
+.fighter-main::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(22% 0,78% 0,98% 35%,98% 99%,2% 99%,2% 35%);
+  pointer-events: auto;
 }
 .fighter-main:active:not(:disabled) {
   translate: 0 0;
@@ -371,12 +381,27 @@ body[data-screen='battle'] > .topbar {
 }
 .fighter-hp {
   font: 600 clamp(11px, 0.95vw, 16px) / 1.05 var(--battle-font);
+  white-space: nowrap;
 }
+.fighter-vitals { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:1px 5px; }
+.watch-vitals { display:flex; align-items:center; flex-wrap:wrap; gap:3px 7px; }
+.shield-reserve {
+  display:inline-flex; align-items:center; gap:2px; vertical-align:middle;
+  color:#c1e8fa; font:700 clamp(12px,.95vw,16px)/1.05 var(--battle-font);
+  font-variant-numeric:tabular-nums; white-space:nowrap;
+}
+.shield-reserve::before {
+  content:''; width:11px; height:13px;
+  background:center / contain no-repeat url('/assets/skins/shield-reserve.png');
+  image-rendering:pixelated;
+}
+.shield-reserve[hidden] { display:none; }
 .fallen .fighter-panel {
   color: #d4c6cd;
 }
 .fighter-info {
   position: absolute;
+  pointer-events: auto;
   right: 0;
   top: 69%;
   display: grid;

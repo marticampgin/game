@@ -1,6 +1,6 @@
 import { previewAction } from '/src/game/index.js';
 import { fighterPortrait } from './fighter-kit.js';
-import { actionIcon, seatCrest, esc, glyph } from './art.js';
+import { actionIcon, seatCrest, shieldReserve, esc, glyph } from './art.js';
 
 const PAGE_SIZE = 6;
 
@@ -10,10 +10,10 @@ function portrait(player, view) {
 
 function playerStation(player, view) {
   const percent = Math.max(0, Math.min(100, player.hp * 100 / player.maxHp));
-  return `<button type="button" class="command-player" data-ui="build" aria-label="Inspect ${esc(player.name)}'s build">
+  return `<button type="button" class="command-player" data-ui="build" aria-label="Inspect ${esc(player.name)}'s build" aria-describedby="vitals-${esc(player.id)}">
     <span class="command-portrait">${portrait(player, view)}</span>
     <span class="command-player-info"><strong>${esc(player.name)}</strong>
-    <span class="command-hp">HP <b>${player.hp} / ${player.maxHp}</b></span>
+    <span class="command-hp">HP <b>${player.hp} / ${player.maxHp}</b>${shieldReserve(player.shield)}</span>
     <span class="command-health" aria-hidden="true"><i style="width:${percent}%"></i></span></span></button>`;
 }
 

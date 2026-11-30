@@ -33,6 +33,7 @@
 .command-player:hover .command-player-info > strong { color: #ffe5b1 }
 .command-hp { display: block; margin: 8px 0 5px; color: #cebcaf; font: 600 clamp(13px,1vw,18px)/1.15 var(--deck-serif) }
 .command-hp b { margin-left: .3em; color: #f4e1cf; font-weight: 600 }
+.command-hp .shield-reserve { margin-left:.55em; padding-left:.44em; border-left:1px solid #705c65; }
 .command-health { display: block; height: clamp(7px,.8vw,13px); background: #2d1c2c; border: 1px solid #705268; border-radius: 2px }
 .command-health i { display: block; height: 100%; background: linear-gradient(#fc9597, #ce5668); border-top: 1px solid #ffb0a89c }
 .command-hand { min-width: 0; align-self: center }
