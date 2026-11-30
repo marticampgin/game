@@ -4,6 +4,7 @@ import { bonusDraftContinuation, resourceOutcome } from './combat-timing.js';
 import { statusCue } from './status-effects.js';
 import { reconcile, renderArena } from './arena-render.js';
 import { clearRewardFlight, dealOffers, deliverReward, pickedEmblem } from './draft-motion.js';
+import { rerollReceipts } from './reroll-receipt.js';
 import { battleHTML, buildHTML, nextEventButton, roundCaption, turnRail } from './battle.js';
 import { historyHTML, filterHistory, refreshHistory } from './history.js';
 import { planBotStep } from './pacing.js';
@@ -37,6 +38,7 @@ let screen = 'menu',
 let choice = 'attack',
   target = '',
   selectedDraft = '',
+  rerollEffects = [],
   acquiredReward = '',
   actionPage = 0,
   pinnedAction = null,
@@ -388,6 +390,7 @@ function renderBattle(v) {
     choice = 'attack';
     target = '';
     selectedDraft = '';
+    rerollEffects = [];
     acquiredReward = '';
     actionPage = 0;
     draftHidden = false;
@@ -422,6 +425,7 @@ function renderBattle(v) {
       actionPage,
       target,
       selectedDraft,
+      rerollEffects,
       acquiredReward,
       sound: !!pref.sound,
       draftHidden,
@@ -524,6 +528,7 @@ async function command(cmd) {
   if (busy || playback || screen !== 'battle') return;
   const start = epoch;
   const emblem = cmd.type === 'pick' ? pickedEmblem(app, cmd.rewardId) : null;
+  const priorDrafter = cmd.type === 'reroll' && shownView?.players.find(p => p.id === match.viewerId);
   busy = true;
   clearTimeout(timer);
   try {
@@ -534,6 +539,9 @@ async function command(cmd) {
       if (next.revision >= match.view.revision) match.view = next;
     }
     if (cmd.type === 'pick' || cmd.type === 'reroll') selectedDraft = '';
+    rerollEffects = priorDrafter
+      ? rerollReceipts(priorDrafter, current().players.find(p => p.id === match.viewerId), REWARDS)
+      : [];
     if (cmd.type === 'pick') {
       acquiredReward = REWARDS[cmd.rewardId].name;
       chime('reward');

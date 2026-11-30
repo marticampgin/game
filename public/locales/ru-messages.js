@@ -2,6 +2,11 @@
 // {t} is another public interface or catalog label. $1, $2… refer to captures.
 export const ruMessages = `
 Shield spent|Щит потрачен
+{t} is ready|Готово: $1
+{t} · cooldown {n}|$1 · перезарядка: $2
+Cooldowns advanced: {n}|Ускорена перезарядка: $1
+Ready now: {n}|Снова доступны: $1
++{n} shield|Щит: +$1
 +{n} reroll|Смен наград: +$1
 +{n} rerolls|Смен наград: +$1
 {p} spent {n} shield on {t}.|$1 тратит $2 щита на «$3».

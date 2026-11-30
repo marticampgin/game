@@ -159,7 +159,7 @@ export function battleHTML(view, viewerId, ui) {
       ${
         drafting
           ? `<button class="draft-handle tool-btn" data-ui="toggle-draft" aria-expanded="${!ui.draftHidden}">${glyph(ui.draftHidden ? 'dice' : 'back')}${ui.draftHidden ? 'Show rewards' : 'View arena'}</button>
-        ${ui.draftHidden ? '' : '<section class="draft-stage" aria-label="Turn controls">' + draftHTML(view, player, ui.selectedDraft) + '</section>'}`
+        ${ui.draftHidden ? '' : '<section class="draft-stage" aria-label="Turn controls">' + draftHTML(view, player, ui.selectedDraft, ui.rerollEffects) + '</section>'}`
           : ''
       }
     </section>

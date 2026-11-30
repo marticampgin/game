@@ -206,3 +206,7 @@
 .offer-with { color: #d2c2b4; }
 .offer-piece { display: inline; font-weight: 650; }
 .offer-piece .reward-art { width: 16px; height: 16px; margin: -2px 3px 0 0; vertical-align: middle; image-rendering: pixelated; }
+.draft-reroll-result { color: #c4e1d0; font: 600 13px/1.2 var(--body); }
+.draft-reroll-result > div { display: flex; align-items: center; flex-wrap: wrap; gap: 1px 5px; }
+.draft-reroll-result .reward-art { width: 18px; height: 18px; image-rendering: pixelated; }
+.draft-reroll-result strong { color: #f2d3a3; }

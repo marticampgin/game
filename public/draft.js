@@ -42,7 +42,7 @@ function review(reward, lines, player, partner) {
   </section>`;
 }
 
-export function draftHTML(view, player, selectedId) {
+export function draftHTML(view, player, selectedId, receipts = []) {
   const carried = [...new Set([...player.abilities.map(slot => slot.id), ...player.artifacts, ...(player.consumables || [])])]
     .map(id => rewardInMatch(view, id));
   const choices = view.offers.map(id => {
@@ -60,6 +60,11 @@ export function draftHTML(view, player, selectedId) {
   const rerollHint = ['Draw three new offers.',canThrow ? 'Guarantees a high card this turn.' : '',
     player.artifacts.includes('marked-deck') ? 'Marked Deck adds 5 shield.' : '',
     player.artifacts.includes('crossroads-charm') ? 'Crossroads Charm advances your cooldowns.' : ''].filter(Boolean).join(' ');
+  const outcome = receipts.length ? '<div class="draft-reroll-result" role="status">' + receipts.map(receipt => {
+    const source = rewardInMatch(view, receipt.source);
+    return '<div>' + rewardIcon(source) + '<strong>' + esc(source.name) + '</strong>' +
+      receipt.facts.map(fact => '<span>' + esc(fact) + '</span>').join('') + '</div>';
+  }).join('') + '</div>' : '';
   return `<div class="loot-draft">
     <header class="dock-heading draft-heading"><h2>${view.bonusDraft ? 'Scavenge · ' : ''}Choose a reward</h2>
       <button type="button" class="tool-btn draft-reroll" data-ui="reroll" title="${esc(rerollHint)}" ${player.rerolls > 0 ? '' : 'disabled'}>${glyph('cycle')} Reroll (${player.rerolls})</button></header>
@@ -67,6 +72,6 @@ export function draftHTML(view, player, selectedId) {
       ${choices.map(({reward, lines, partner}) => offerCard(reward, lines[0], partner, reward.id === selected?.reward.id)).join('')}
     </div>
     ${selected ? review(selected.reward, selected.lines, player, selected.partner) :
-      `<div class="draft-review draft-prompt" id="draft-inspection"><p>${esc(prompt)}</p><button type="button" class="primary draft-confirm" disabled>Take reward ${glyph('right')}</button></div>`}
+      `<div class="draft-review draft-prompt" id="draft-inspection">${outcome}<p>${esc(prompt)}</p><button type="button" class="primary draft-confirm" disabled>Take reward ${glyph('right')}</button></div>`}
   </div>`;
 }
