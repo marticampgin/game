@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { applyCommand, botCommand, createMatch, CLASSES } from '../src/game/index.js';
-import { SHOP, awardLifetimeQuests, buy, credit, equip, newProfile, owns } from '../src/game/progression.js';
+import { SHOP, awardLifetimeQuests, buy, credit, equip, newProfile, owns, trackLicense } from '../src/game/progression.js';
 import { resolveFighterSkin } from '../public/fighter-kit.js';
 
 export class ProfileError extends Error {
@@ -69,7 +69,9 @@ export function createProfiles({profileDirectory = process.env.RIFT_PROFILE_DIR 
       const file = account(key);
       let changed;
       try {
-        changed = operation === 'buy' ? buy(file.profile,input.itemId) : equip(file.profile,input.classId,input.skinId);
+        if (operation === 'track') changed = trackLicense(file.profile,input.itemId);
+        else if (operation === 'buy') changed = buy(file.profile,input.itemId);
+        else changed = equip(file.profile,input.classId,input.skinId);
       } catch(error) { throw new ProfileError(400,error.message); }
       if (changed) { file.profile.revision++; folder(key); save(accountPath(key),file); }
       return file.profile;

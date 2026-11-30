@@ -101,7 +101,7 @@ export function createArenaServer(options) {
       const key = profileKey(request.headers['x-rift-profile']);
       if (pathname.startsWith('/api/profile')) {
         if (!key) throw new ProfileError(401,'This device needs a player profile.');
-        const route = /^\/api\/profile(?:\/(buy|equip|solo)(?:\/([0-9a-f-]{36}))?)?$/.exec(pathname);
+        const route = /^\/api\/profile(?:\/(buy|equip|track|solo)(?:\/([0-9a-f-]{36}))?)?$/.exec(pathname);
         if (!route) throw new ProfileError(404,'Unknown profile endpoint.');
         const [, operation, runId] = route;
         if (request.method !== (operation ? 'POST' : 'GET')) throw new ProfileError(405,'Method not supported.');

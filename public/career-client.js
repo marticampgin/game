@@ -107,6 +107,9 @@ export function loadProfile() {
 export async function buyItem(itemId) {
   const result=await api('/buy',{itemId}); acceptProfile(result); return profile;
 }
+export async function trackReward(itemId) {
+  const result=await api('/track',{itemId}); acceptProfile(result); return profile;
+}
 export async function equipSkin(classId,skinId) {
   const result=await api('/equip',{classId,skinId}); acceptProfile(result); return profile;
 }

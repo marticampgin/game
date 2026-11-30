@@ -14,6 +14,7 @@ const outfits = {
 const rewardPrices = {
   'glass-orchard': 65, 'phoenix-heart': 75, 'starfall-cache': 90,
   'echo-rune': 95, 'pocket-eclipse': 110, 'borrowed-time': 125,
+  'return-spring': 45, 'meltwater-lens': 55, 'crossroads-charm': 60,
 };
 export const SHOP = [
   ...Object.entries(outfits).flatMap(([classId, skins]) => skins.map(([skinId, name, description], i) => ({
@@ -26,13 +27,19 @@ export const SHOP = [
   })),
 ];
 const quest = (id, name, description, metric, target, coins) => ({id, name, description, metric, target, coins});
-export const MATCH_QUESTS = [
+const originalQuests = [
   quest('iron-gatherer', 'Iron Gatherer', 'Collect four Iron Shards, including shards from caches.', 'ironShards', 4, 40),
   quest('spellwork', 'Spellwork', 'Use a learned ability four times.', 'abilities', 4, 25),
   quest('hold-fast', 'Hold Fast', 'Defend three times.', 'defends', 3, 20),
   quest('trail-seeker', 'Trail Seeker', 'Open two bonus drafts with Scavenge.', 'scavenges', 2, 20),
   quest('breaking-ground', 'Breaking Ground', 'Deal 120 damage to rival health.', 'damage', 120, 30),
   quest('stock-the-pack', 'Stock the Pack', 'Choose six draft rewards.', 'drafts', 6, 25),
+];
+export const MATCH_QUESTS = [
+  ...originalQuests.map(q => q.id === 'trail-seeker'
+    ? {...q, description:'Open a bonus draft with Scavenge.', target:1} : q),
+  quest('second-opinion', 'Second Opinion', 'Reroll a reward draft.', 'rerolls', 1, 20),
+  quest('travel-light', 'Travel Light', 'Use a consumable as your action.', 'consumables', 1, 20),
 ];
 export const LIFETIME_QUESTS = [
   quest('first-steps', 'First Steps', 'Complete your first match.', 'matches', 1, 35),
@@ -48,21 +55,42 @@ export function newProfile() {
   return {version:1,revision:0,coins:0,unlocks:[],equipped:{},totals:emptyStats(),classes:{},claimed:[]};
 }
 
+export function nextLicense(profile) {
+  let cheapest;
+  for (const item of SHOP) {
+    if (item.kind !== 'reward' || owns(profile,item)) continue;
+    if (item.id === profile.trackedRewardId) return item;
+    if (!cheapest || item.price < cheapest.price) cheapest = item;
+  }
+  return cheapest;
+}
+
+export function trackLicense(profile, id) {
+  const license = SHOP.find(item => item.id === id && item.kind === 'reward');
+  if (!license || owns(profile,license)) throw new Error('Choose a locked reward to track.');
+  if (profile.trackedRewardId === id) return false;
+  profile.trackedRewardId = id;
+  return true;
+}
+
 // Each seat gets a different adjacent pair. This small hash has its own input
 // and never consumes the combat RNG or changes reward draws.
-export function careerSeat(runId, seatIndex, unlocks) {
+export function careerSeat(runId, seatIndex, unlocks, edition = 4) {
+  const quests = edition >= 4 ? MATCH_QUESTS : originalQuests;
   let start = 0;
   for (const ch of runId) start = (Math.imul(start, 31) + ch.charCodeAt(0)) >>> 0;
-  const first = (start + seatIndex) % MATCH_QUESTS.length;
-  return {unlocks:[...unlocks], metrics:{damage:0,ironShards:0,abilities:0,defends:0,scavenges:0,drafts:0},
-    objectives:[MATCH_QUESTS[first].id, MATCH_QUESTS[(first + 1 + Math.floor(seatIndex / MATCH_QUESTS.length)) % MATCH_QUESTS.length].id]};
+  const first = (start + seatIndex) % quests.length;
+  return {unlocks:[...unlocks], ...(edition >= 4 ? {questEdition:2} : {}),
+    metrics:{damage:0,ironShards:0,abilities:0,defends:0,scavenges:0,drafts:0,...(edition >= 4 ? {rerolls:0,consumables:0} : {})},
+    objectives:[quests[first].id, quests[(first + 1 + Math.floor(seatIndex / quests.length)) % quests.length].id]};
 }
 export function careerView(state, playerId) {
   const seats = state.career?.seats;
   if (!seats || state.careerUnavailable || !Object.hasOwn(seats, playerId)) return undefined;
   const data = seats[playerId];
+  const quests = data.questEdition === 2 ? MATCH_QUESTS : originalQuests;
   const objectives = data.objectives.map(id => {
-    const q = MATCH_QUESTS.find(def => def.id === id);
+    const q = quests.find(def => def.id === id);
     const value = Math.min(q.target, data.metrics[q.metric]);
     return {...q,value,complete:value === q.target};
   });
@@ -71,7 +99,8 @@ export function careerView(state, playerId) {
 }
 export function countCareer(state, playerId, metric, amount = 1) {
   const seats = state.career?.seats;
-  if (seats && Object.hasOwn(seats, playerId)) seats[playerId].metrics[metric] += amount;
+  const metrics = seats && Object.hasOwn(seats, playerId) && seats[playerId].metrics;
+  if (metrics && Object.hasOwn(metrics,metric)) metrics[metric] += amount;
 }
 
 export function buy(profile, id) {
@@ -81,6 +110,7 @@ export function buy(profile, id) {
   if (profile.coins < item.price) throw new Error('You need ' + (item.price - profile.coins) + ' more coins.');
   profile.coins -= item.price;
   profile.unlocks.push(item.id);
+  if (profile.trackedRewardId === item.id) delete profile.trackedRewardId;
   return true;
 }
 export function equip(profile, classId, skinId) {

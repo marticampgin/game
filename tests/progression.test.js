@@ -1,12 +1,76 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyCommand, CLASSES, createMatch, sandboxEdit, viewMatch, REWARDS } from '../src/game/index.js';
-import { deal, grantReward } from '../src/game/combat.js';
+import { deal, executeEffects, grantReward } from '../src/game/combat.js';
 import { drawOffers } from '../src/game/draft.js';
-import { SHOP, awardLifetimeQuests, buy, credit, equip, newProfile, MASTERY_TARGET, isDraftUnlocked } from '../src/game/progression.js';
+import { SHOP, awardLifetimeQuests, buy, credit, equip, newProfile, MASTERY_TARGET, isDraftUnlocked, nextLicense, trackLicense } from '../src/game/progression.js';
 
 const players = [{id:'a',name:'Moss',classId:'guardian'},{id:'b',name:'June',classId:'alchemist'}];
 const tracked = (seats={a:[],b:[]}) => createMatch({seed:'ticket',players,career:{runId:'unique-run',seats}});
+
+test('a goal survives a profile reload and spending, without opening a draft or charging coins until purchase',()=>{
+  const profile = newProfile();
+  assert.equal(nextLicense(profile).id,'return-spring');
+  assert.throws(()=>trackLicense(profile,'wolf-tracker'));
+  assert.throws(()=>trackLicense(profile,'ward-stitch'));
+  assert.ok(trackLicense(profile,'crossroads-charm'));
+  assert.equal(trackLicense(profile,'crossroads-charm'),false);
+  const loaded = JSON.parse(JSON.stringify(profile));
+  assert.equal(nextLicense(loaded).id,'crossroads-charm');
+  assert.throws(()=>buy(loaded,'crossroads-charm'));
+  assert.equal(loaded.coins,0);
+  assert.deepEqual(loaded.unlocks,[]);
+  loaded.coins = 105;
+  buy(loaded,'return-spring');
+  assert.equal(nextLicense(loaded).id,'crossroads-charm');
+  buy(loaded,'crossroads-charm');
+  assert.equal(loaded.coins,0);
+  assert.equal(loaded.trackedRewardId,undefined);
+  assert.throws(()=>trackLicense(loaded,'crossroads-charm'));
+  assert.equal(nextLicense(loaded).id,'meltwater-lens');
+  loaded.unlocks = SHOP.filter(i=>i.kind==='reward').map(i=>i.id);
+  assert.equal(nextLicense(loaded),undefined);
+});
+
+test('the same Scavenge pays a new Trail Seeker but preserves the two-Scavenge contract on existing runs',()=>{
+  for (const edition of [3,4]) {
+    const state=createMatch({seed:'contract',players,config:{rulesEdition:edition},career:{runId:'contract',seats:{a:[],b:[]}}});
+    const seat=state.career.seats.a;
+    // Select a specific objective for both versions, preserving their original counters and terms.
+    seat.objectives=['trail-seeker'];
+    seat.metrics.scavenges=1;
+    const {objectives:[quest],earnedCoins}=viewMatch(JSON.parse(JSON.stringify(state)),'a').career;
+    assert.equal(quest.complete,edition===4);
+    assert.equal(quest.target,edition===4 ? 1 : 2);
+    assert.equal(earnedCoins,edition===4 ? 20 : 0);
+    assert.equal(Object.hasOwn(seat.metrics,'rerolls'),edition===4);
+  }
+});
+
+test('only accepted rerolls and chosen consumables advance the new objectives',()=>{
+  let game=tracked();
+  const id=game.activeId;
+  game.career.seats[id].objectives=['second-opinion','travel-light'];
+  game=applyCommand(game,id,{type:'reroll'});
+  assert.throws(()=>applyCommand(game,id,{type:'reroll'}),/No rerolls/);
+  assert.equal(viewMatch(game,id).career.earnedCoins,20);
+  game.offers=['red-tonic','iron-shard','heartwood'];
+  game=applyCommand(game,id,{type:'pick',rewardId:'red-tonic'});
+  const actor=game.players.find(p=>p.id===id), rival=game.players.find(p=>p!==actor);
+  grantReward(game,actor,'emergency-ward');
+  actor.hp=15;
+  deal(game,rival,actor,2,'Test hit',{trueDamage:true});
+  assert.ok(!actor.consumables.includes('emergency-ward'));
+  assert.equal(viewMatch(game,id).career.metrics.consumables,0);
+  const interrupted=structuredClone(game), vulnerable=interrupted.players.find(p=>p.id===id);
+  vulnerable.hp=1; vulnerable.shield=0;
+  executeEffects(interrupted,interrupted.players.find(p=>p.id===rival.id),vulnerable,[{kind:'status',key:'bleed',amount:3}],{label:'Bleed'});
+  grantReward(interrupted,vulnerable,'spark-bottle');
+  const stopped=applyCommand(interrupted,id,{type:'act',actionId:'spark-bottle',targetId:rival.id});
+  assert.equal(viewMatch(stopped,id).career.metrics.consumables,0);
+  game=applyCommand(game,id,{type:'act',actionId:'red-tonic',targetId:id});
+  assert.equal(viewMatch(game,id).career.earnedCoins,40);
+});
 
 test('each class has two distinct purchasable outfits and earns its own final outfit through mastery',()=>{
   for(const classId of Object.keys(CLASSES)) {
