@@ -1,6 +1,6 @@
 import { applyCommand, REWARDS, viewMatch } from '/src/game/index.js';
 import { mountEffectStrip, statusBankHTML } from './effect-strip.js';
-import { bonusDraftContinuation } from './combat-timing.js';
+import { bonusDraftContinuation, resourceOutcome } from './combat-timing.js';
 import { statusCue } from './status-effects.js';
 import { reconcile, renderArena } from './arena-render.js';
 import { clearRewardFlight, dealOffers, deliverReward, pickedEmblem } from './draft-motion.js';
@@ -253,13 +253,13 @@ function refreshBattle() {
   // authoritative state. Only animate when the before and after states are adjacent.
   const consecutive = arena && shownView && action && (continuation || action.id === shownView.globalAction + 1) && !document.hidden;
   const reduced = pref.reduce || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const hasConditions = consecutive && action.events.some(event => statusCue(event));
-  if (consecutive && reduced && !hasConditions && pref.sound) {
+  const hasEffects = consecutive && action.events.some(event => statusCue(event) || resourceOutcome(event));
+  if (consecutive && reduced && !hasEffects && pref.sound) {
     const role = shownView.players.find((p) => p.id === action.actorId)?.classId;
     const profile = actionVisual(action.actionId, role, action.actorId === action.targetId);
     impactSound({ action: action.actionId, role, effect: profile.effect, event: action.events?.[0], first: true });
   }
-  if (consecutive && (!reduced || hasConditions)) {
+  if (consecutive && (!reduced || hasEffects)) {
     clearRewardFlight();
     const old = shownView;
     const shell = app.querySelector('.battle-shell');
@@ -274,7 +274,7 @@ function refreshBattle() {
       arena.scrollIntoView({ block: 'center', behavior: 'instant' });
     const hp = new Map(old.players.map((p) => [p.id, p.hp]));
     const conditions = new Map(old.players.map(p => [p.id, { ...p.statuses }]));
-    const showBeat = continuation || hasConditions || action.events.length > 6
+    const showBeat = continuation || hasEffects || action.events.length > 6
       ? mountEffectStrip(shell.querySelector('.turn-resolution'), action, old.players) : undefined;
     if (showBeat) {
       const heading = shell.querySelector('.command-heading h2');

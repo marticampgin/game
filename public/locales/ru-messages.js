@@ -1,6 +1,9 @@
 // {p} is a verbatim player name, seed, or room code. {n} is a numeric value.
 // {t} is another public interface or catalog label. $1, $2… refer to captures.
 export const ruMessages = `
+Shield spent|Щит потрачен
++{n} reroll|Смен наград: +$1
++{n} rerolls|Смен наград: +$1
 {p} spent {n} shield on {t}.|$1 тратит $2 щита на «$3».
 Spend {n} shield ({n} left)|Расход щита: $1 (останется $2)
 Gain {n} draft reroll|Смен наград: +$1
@@ -74,10 +77,10 @@ Already carrying {n} copy of {t}.|У вас уже есть «$2» ×$1.
 Already carrying {n} copies of {t}.|У вас уже есть «$2» ×$1.
 Inspect {t}|Осмотреть: $1
 View {t}|Посмотреть: $1
+Tracking {t}.|Отслеживается награда «$1».
 {t} build|Сборка: $1
 {t} mastery|Мастерство: $1
 {t} owned|В коллекции: $1
-Tracking {t}.|Отслеживается награда «$1».
 {t} outfits|Облики: $1
 {t} progress|Прогресс: $1
 Earn in {n} completed {t} matches, or unlock with coins.|Завершите матчи за класс «$2» ($1) или купите облик за монеты.
