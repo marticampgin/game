@@ -84,7 +84,10 @@ export function combatTiming(recap, lead, reduced, effectsOnly = false) {
   const all = (recap.events ?? []).filter(visible);
   const direct = all.filter(e => directOutcome(e, recap) && !(e.type === 'damage' && statusCue(e)) &&
     !setupChanges.has(e.statusChange));
-  const primary = effectsOnly ? undefined : recap.actionId === 'interrupted' ? all[0] : direct[0];
+  // A Blood Compass on the chosen rival may heal that very rival before the
+  // attack. Keep the weapon contact on the attacker's damage packet.
+  const strike = recap.targetId !== recap.actorId && direct.find(e => e.type === 'damage' && e.actorId === recap.actorId);
+  const primary = effectsOnly ? undefined : recap.actionId === 'interrupted' ? all[0] : strike || direct[0];
   const beats = orderedBeats(all, primary);
   const primaryIndex = beats.findIndex(b => primary && b.event === primary);
   const boundary = beats.findIndex(b => b.events.some(e => e.timing === 'turn' || e.timing === 'round'));

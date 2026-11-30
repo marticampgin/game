@@ -118,3 +118,35 @@ test('six actions keep complete words under their icons in English and Russian',
     }
   }
 });
+
+for (const [action, preset, paint, receipt] of [
+  ['rime-needle','shatter','[data-missile="frost"]','Frozen'],
+  ['wayfarer-flask','provisions','[data-prop="bottle"][data-icon="tonic"]','+1 reroll'],
+  ['scavenge','provisions','[data-prop="cache"]','Field Provisions'],
+]) {
+  test(action + ' pairs its gesture with the live outcome', async ({page}) => {
+    await page.goto('/');
+    await page.evaluate(async preset => {
+      const {makeExperiment} = await import('/sandbox.js');
+      const {applyCommand} = await import('/src/game/index.js');
+      const opening = makeExperiment(preset,preset==='shatter'?'Winter-4':'Winter-44',2);
+      const state = applyCommand(opening,'experimenter',{type:'pick',rewardId:'iron-shard'});
+      sessionStorage.setItem('rift-solo',JSON.stringify({state,viewerId:'experimenter'}));
+    },preset);
+    await page.reload();
+    await page.locator('[data-action="'+action+'"]').click();
+    await page.evaluate(selector => {
+      const read=window.supplyRead={painted:false,receipts:[]},seen=new WeakSet();
+      new MutationObserver(() => {
+        if(document.querySelector('.arena-fx ' + selector)) read.painted=true;
+        for(const row of document.querySelectorAll('.effect-receipt')) {
+          if (!seen.has(row)) {read.receipts.push(row.textContent); seen.add(row);}
+        }
+      }).observe(document.querySelector('.battle-shell'),{childList:true,subtree:true});
+    },paint);
+    await page.locator('[data-execute="'+action+'"]').click();
+    await expect.poll(() => page.evaluate(() => window.supplyRead.receipts.join(' / '))).toContain(receipt);
+    expect(await page.evaluate(() => window.supplyRead.painted)).toBe(true);
+    if (action==='scavenge') await expect(page.locator('[data-draft-select]')).toHaveCount(3);
+  });
+}

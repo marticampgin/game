@@ -26,7 +26,7 @@ test('a conversion requires the acting fighter to actually pay the matching cost
 
 test('BLEED, lifesteal and the target hit keep their order with the blow on contact', () => {
   const bleed = { actorId: 'rival', targetId: 'self', type: 'damage', timing: 'action' };
-  const heal = { targetId: 'rival', type: 'heal', timing: 'action' };
+  const heal = { targetId: 'target', type: 'heal', timing: 'action', sourceRewardId:'blood-compass', amount:3 };
   const hit = { actorId: 'self', targetId: 'target', type: 'damage', timing: 'action' };
   const poison = { ...hit, timing: 'turn' };
   const events = [bleed, { ...bleed }, heal, hit, poison];
