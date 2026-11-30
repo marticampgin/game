@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createMatch, sandboxEdit } from '../src/game/index.js';
+import { expectDraftCaptionsToFit } from './draft-layout.js';
 
 function hand(seats,offers,full) {
   const players = Array.from({length:seats},(_,i) => ({id:'seat'+i,name:'Fighter '+(i+1),classId:'guardian'}));
@@ -41,11 +42,7 @@ for (const language of ['en','ru']) {
       if (c.full) await expect(page.locator('.draft-confirm')).toHaveText(ru ? /замен/i : /replacement/);
       for (const [width,height] of [[1280,720],[1440,900]]) {
         await page.setViewportSize({width,height});
-        expect(await cards.evaluateAll(nodes => nodes.every(card => {
-          const text = card.querySelector('.offer-preview').getBoundingClientRect();
-          const frame = card.getBoundingClientRect();
-          return text.bottom < frame.bottom && text.right <= frame.right && text.left >= frame.left;
-        }))).toBe(true);
+        await expectDraftCaptionsToFit(page);
         expect(await page.locator('.draft-confirm').evaluate(node => node.getBoundingClientRect().bottom)).toBeLessThanOrEqual(height);
         expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(height);
       }

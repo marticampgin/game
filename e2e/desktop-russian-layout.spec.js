@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { expectDraftCaptionsToFit } from './draft-layout.js';
 
 const screens = [{ width: 1280, height: 720 }, { width: 1440, height: 900 }];
 const fitting = {
@@ -45,10 +46,7 @@ for (const [language, labels] of Object.entries(fitting)) {
       for (const screen of screens) {
         await page.setViewportSize(screen);
         await expectScreenToFit(page, footer);
-        expect(await cards.evaluateAll(buttons => buttons.every(button => {
-          const preview = button.querySelector('.offer-preview').getBoundingClientRect();
-          return preview.bottom <= button.getBoundingClientRect().bottom;
-        })), 'every line of the reward previews fits in its card').toBe(true);
+        await expectDraftCaptionsToFit(page);
       }
     });
   }
