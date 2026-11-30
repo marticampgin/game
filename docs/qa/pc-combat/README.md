@@ -8,6 +8,8 @@ To reproduce the opening hand on a fresh profile, choose **Solo → Gambler → 
 
 A second playthrough used the normal desktop controls all the way to settlement on this seed. The Gambler encountered 43 distinct offers, placed second in round 34 and received 45 objective coins plus 35 lifetime quest coins. At the result screen the 45-coin Return Spring license was ready to buy.
 
+An eight-seat Solo match on `quartz-evening` gave the Chronomancer 38 distinct offers. The player used both Rime Needle and Thawhammer, placed fifth and could spectate through the round-48 draw. The result credited 25 objective coins and 35 lifetime quest coins. Both full-match checks used the faster bots and reduced-motion settings.
+
 ## Fighter recordings
 
 Each of the eight founder portraits sits beside its arena figure at native scale. The Russian match capture shows all eight contenders wearing alternate outfits in the same ring. [Compare the eight fighters](eight-fighters.webp) · [See all 24 outfits across three health bands](class-outfits.webp) · [Open the Russian battle capture](arena-ru.webp)
