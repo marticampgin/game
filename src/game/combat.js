@@ -122,9 +122,14 @@ export function setStatus(p,key,value) {
     if (key === 'doom') delete p.doomClock;
   }
 }
+export function appliedStacks(player,key,amount) {
+  if (key !== 'burn' || !player) return amount;
+  return player.artifacts.reduce((count,id) => count * (REWARDS[id].burnMultiplier || 1),amount);
+}
+
 function addStatus(state,p,target,key,amount,label) {
   if (!target.alive) return;
-  if (key === 'burn') amount *= p?.artifacts.reduce((n,id) => n * (REWARDS[id].burnMultiplier || 1),1) ?? 1;
+  amount = appliedStacks(p,key,amount);
   const current = target.statuses[key] || 0;
   if (key === 'freeze') {
     if (current) return;

@@ -70,6 +70,20 @@ test('slot and replacement previews respect private inventory, capacity-changing
   assert.match(preview(s,'second-breath').text,/Consumable slots 1\/2 → 2\/2/);
 });
 
+test('draft captions show the mechanical payoff in the current build before inventory details',()=>{
+  const s=draft(),p=hero(s);
+  assert.equal(preview(s,'ward-lantern').caption,'Gain 12 shield');
+  assert.equal(preview(s,'spark-bottle').caption,REWARDS['spark-bottle'].description);
+  assert.equal(preview(s,'blood-compass').caption,'Your Bleed ticks · Heal up to 3 health');
+  assert.equal(preview(s,'thawhammer').caption,'6 base damage + 9 per Chill consumed');
+  assert.equal(preview(s,'bulwark-discharge').caption,'5 base damage · Costs 0 shield');
+  p.shield=12;
+  assert.equal(preview(s,'bulwark-discharge').caption,'17 base damage · Costs 12 shield');
+  grantReward(s,p,'phoenix-feather');
+  assert.match(preview(s,'cinder-orb').caption,/base damage · 6 Burn$/);
+  assert.match(preview(s,'spark-bottle').lines[0],/Consumable slots 0\/5 → 1\/5/);
+});
+
 test('artifact hints require an actual compatible action or the correct owner of a status',()=>{
   const s=draft(),p=hero(s);
   assert.equal(preview(s,'molten-mail').text,'Bastion Bash will apply 2 Burn');

@@ -1,6 +1,36 @@
 // {p} is a verbatim player name, seed, or room code. {n} is a numeric value.
 // {t} is another public interface or catalog label. $1, $2… refer to captures.
 export const ruMessages = `
+Replace a consumable ({n})|Замените расходник ($1)
+Replace equipment ({n})|Замените снаряжение ($1)
+{n} base damage + {n} per {t} consumed|Урон: $1 + $2 за заряд ($3)
+Ignores armor|Игнорирует броню
+Costs {n} shield|Расход щита: $1
+Heal up to {n} health|Лечение: до $1 здоровья
+Survive a lethal hit|Спасает при смертельном ударе
+Survive at low health|Выживите с малым запасом здоровья
+Another full turn and draft|Ещё один ход с выбором награды
+once per round|Раз за раунд
+Turn your Poison into healing and regeneration|Превращает ваш яд в лечение и регенерацию
+Your Burn ticks|Срабатывает ваше горение
+Your Bleed ticks|Срабатывает ваше кровотечение
+Take Poison damage|Получите урон от яда
+Use a consumable|Потратьте расходник
+Copy a status|Скопируйте эффект
+Fit gear or a rune|Снарядите предмет, артефакт или руну
+Survive a direct hit|Переживите прямой удар
+Consume or cleanse a status|Поглотите или очистите эффект
+Armor-scaling hit|Удар с уроном от брони
+Hit below half health|Удар при здоровье ниже половины
+Overheal by 4 or more|Избыток лечения: 4 и более
+Consume 3 or more stacks|Поглотите 3 заряда или больше
+Apply {t}|Наложите эффект «$1»
+Spend at least {n} shield|Потратьте хотя бы $1 щита
+Permanently gain {n} {t}|Навсегда: $2 +$1
+Cooldowns −{n}|Перезарядка: −$1
+{n} piercing damage|Урон сквозь броню: $1
+Extra action once per turn|Раз за ход даёт ещё одно действие
+Rarity promotion chance at current armor: {n}%|Шанс повысить редкость при вашей броне: $1%
 Shield spent|Щит потрачен
 {t} is ready|Готово: $1
 {t} · cooldown {n}|$1 · перезарядка: $2

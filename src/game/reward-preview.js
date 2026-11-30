@@ -1,7 +1,7 @@
 import { REWARDS, STATUSES } from './catalog.js';
 import { armorPromotionChance, eligible, modifiedSlot } from './draft.js';
 import { rewardInMatch, rulesEdition } from './rules-edition.js';
-import { capacity, castCooldown, currentAttack, defendShield, echoDamage, findPlayer, fittingCount, highCardReady, rawHit, receivedHealing, scaled, shieldCost, statGain } from './combat.js';
+import { appliedStacks, capacity, castCooldown, currentAttack, defendShield, echoDamage, findPlayer, fittingCount, highCardReady, rawHit, receivedHealing, scaled, shieldCost, statGain } from './combat.js';
 
 const statNames = {armor:'Armor',attack:'Attack',spellPower:'Spell power',maxHp:'Maximum health',regen:'Regeneration',rerolls:'Rerolls'};
 const noStatuses = {statuses:{}};
@@ -71,6 +71,30 @@ function modifierPreview(state,p,r) {
   return lines;
 }
 
+const statusCaption = (p,e) => appliedStacks(p,e.key,e.amount) + ' ' + STATUSES[e.key].name;
+const healCaption = (p,e) => 'Heal up to ' + receivedHealing(p,scaled(p,e.amount,e.scale,e.factor)) + ' health';
+
+function activeCaption(p,r,hit,damage) {
+  if (hit) {
+    const base = damage + ' base damage';
+    if (hit.kind === 'consumeHit') return base + ' + ' + hit.factor + ' per ' + STATUSES[hit.key].name + ' consumed';
+    const parts = [base];
+    if (hit.trueDamage) parts.push('Ignores armor');
+    if (hit.spendShield) parts.push('Costs ' + shieldCost(p,hit) + ' shield');
+    for (const e of r.effects)
+      if (e.kind === 'status' && e.target === 'enemy') parts.push(statusCaption(p,e));
+    return parts.join(' · ');
+  }
+  if (r.effects.length && r.effects.every(e => e.kind === 'status')) return r.effects.map(e => statusCaption(p,e)).join(' · ');
+  if (r.effects.some(e => e.kind === 'purify')) return 'Turn your Poison into healing and regeneration';
+  if (r.effects.length === 1) {
+    const e = r.effects[0];
+    if (e.kind === 'shield') return 'Gain ' + scaled(p,e.amount,e.scale,e.factor) + ' shield';
+    if (e.kind === 'heal') return healCaption(p,e);
+  }
+  return r.description;
+}
+
 function inventoryPreview(state,p,r,replaceIndex) {
   const carried = r.category === 'consumable';
   const kind = carried ? 'consumables' : 'abilities';
@@ -83,8 +107,12 @@ function inventoryPreview(state,p,r,replaceIndex) {
     const old = carried ? items[replaceIndex] : items[replaceIndex].id;
     lines.push('Replaces ' + REWARDS[old].name + ' in slot ' + (replaceIndex + 1));
   } else lines.push(label + ' full (' + limit + '/' + limit + ') · choose a slot to replace');
+  let caption = r.description;
   if (carried) {
     lines.push(r.reaction ? 'Hidden until its automatic reaction triggers' : 'Hidden until you use it');
+    if (r.reaction === 'lethal') caption = 'Survive a lethal hit';
+    if (r.reaction === 'wounded') caption = 'Survive at low health · +' + r.effects[0].amount + ' shield';
+    if (r.oncePerRound && r.effects.some(e => e.kind === 'extraTurn')) caption = 'Another full turn and draft · once per round';
   } else {
     const hit = hitEffect(r);
     let loadouts = [p];
@@ -92,16 +120,50 @@ function inventoryPreview(state,p,r,replaceIndex) {
       const replaced = Number.isInteger(replaceIndex) && items[replaceIndex] ? [replaceIndex] : items.map((_,i)=>i);
       loadouts = replaced.map(index=>({...p,abilities:items.map((slot,i)=>i===index ? {id:r.id,modifiers:[]} : slot)}));
     }
-    const value = hit ? range(loadouts.flatMap(owner=>baseHits(owner,hit))) + ' base damage' +
-      (hit.kind === 'consumeHit' ? ' at 0 stacks' : '') + ' · ' : '';
+    const damage = hit ? range(loadouts.flatMap(owner=>baseHits(owner,hit))) : null;
+    const value = hit ? damage + ' base damage' + (hit.kind === 'consumeHit' ? ' at 0 stacks' : '') + ' · ' : '';
     const cooldown = castCooldown(r);
     lines.push(value + 'ready immediately · cooldown ' + cooldown + (cooldown === 1 ? ' personal turn' : ' personal turns'));
+    caption = activeCaption(p,r,hit,damage);
     if (hit?.spendShield) {
       const spent = shieldCost(p,hit);
       lines.push('Spend ' + spent + ' shield (' + (p.shield-spent) + ' left)');
     }
   }
-  return lines;
+  return {lines,caption};
+}
+
+// Use the same trigger and effect definitions as combat. A new passive with
+// unfamiliar rules falls back to its authored description.
+const triggerLabels = {
+  burnTick:'Your Burn ticks', bleedTick:'Your Bleed ticks', poisoned:'Take Poison damage',
+  defend:'Defend', usedConsumable:'Use a consumable', reroll:'Reroll', scavenge:'Scavenge',
+  imitation:'Copy a status', fitted:'Fit gear or a rune', struck:'Survive a direct hit',
+  consumedStatus:'Consume or cleanse a status',
+};
+const conditionLabels = {
+  'hit/armor-strike':'Armor-scaling hit', 'hit/wounded':'Hit below half health',
+  'overheal/four':'Overheal by 4 or more', 'consumedStatus/three':'Consume 3 or more stacks',
+};
+function passiveCaption(p,r,lines) {
+  if (r.armorFortune) return 'Rarity promotion chance at current armor: ' + Math.round(100*armorPromotionChance(p.armor)) + '%';
+  if (r.consumableCapacity) return lines[0];
+  if (r.rules?.length !== 1 || r.rules[0].effects.length !== 1) return r.description;
+  const rule=r.rules[0], e=rule.effects[0];
+  let trigger = rule.condition ? conditionLabels[rule.on + '/' + rule.condition] : triggerLabels[rule.on];
+  if (rule.on === 'applyStatus' && STATUSES[rule.condition]) trigger = 'Apply ' + STATUSES[rule.condition].name;
+  if (rule.on === 'spendShield') trigger = 'Spend at least ' + rule.minAmount + ' shield';
+  let effect;
+  switch (e.kind) {
+    case 'heal': effect=healCaption(p,e); break;
+    case 'shield': effect='+' + e.amount + ' shield'; break;
+    case 'status': effect=statusCaption(p,e); break;
+    case 'stat': effect=e.key === 'rerolls' ? 'Gain ' + e.amount + ' draft reroll' : 'Permanently gain ' + statGain(p,e.key,e.amount) + ' ' + statNames[e.key].toLowerCase(); break;
+    case 'cooldown': effect='Cooldowns −' + e.amount; break;
+    case 'retaliate': effect=e.amount + ' piercing damage'; break;
+    case 'extraAction': effect='Extra action once per turn'; break;
+  }
+  return trigger && effect ? trigger + ' · ' + effect : r.description;
 }
 
 function artifactPreview(state,p,r) {
@@ -126,7 +188,7 @@ function artifactPreview(state,p,r) {
   }
   if (rule?.on === 'hit' && rule.condition === 'armor-strike') {
     const source = owned.find(a => a.effects.some(e => e.flavor === rule.condition));
-    if (source) return [source.name + ' will apply ' + effect.amount * p.artifacts.reduce((n,id) => n*(REWARDS[id].burnMultiplier || 1),1) + ' ' + STATUSES[effect.key].name];
+    if (source) return [source.name + ' will apply ' + appliedStacks(p,effect.key,effect.amount) + ' ' + STATUSES[effect.key].name];
   }
   if (rule?.on === 'poisoned') {
     if (p.statuses.poison) return ['You currently carry ' + p.statuses.poison + ' Poison'];
@@ -149,19 +211,19 @@ export function previewReward(view,viewerId,rewardId,replaceIndex) {
   const p = findPlayer(view,viewerId);
   const r = Object.hasOwn(REWARDS,rewardId) && rewardInMatch(view,rewardId);
   if (!r || !p?.consumables || view.phase !== 'acquire' || view.activeId !== viewerId ||
-      !view.offers.includes(rewardId) || !eligible(p,r)) return {text:'',lines:[]};
-  let lines;
+    !view.offers.includes(rewardId) || !eligible(p,r)) return {text:'',lines:[],caption:''};
+  let lines,caption;
   switch (r.category) {
     case 'shard': lines=statPreview(view,p,r); break;
     case 'modifier': lines=modifierPreview(view,p,r); break;
-    case 'artifact': lines=artifactPreview(view,p,r); break;
+    case 'artifact': lines=artifactPreview(view,p,r); caption=passiveCaption(p,r,lines); break;
     case 'chest': {
       const draws = r.effects.find(e => e.kind === 'shards');
       lines = ['Draws ' + draws.amount + ' random stat shards · no slot needed'];
       for (const e of r.effects.filter(e => e.kind === 'stat')) lines.push(change(statNames[e.key],p[e.key],p[e.key] + statGain(p,e.key,e.amount)));
       break;
     }
-    default: lines=inventoryPreview(view,p,r,replaceIndex);
+    default: ({lines,caption}=inventoryPreview(view,p,r,replaceIndex));
   }
   if (p.classId === 'artificer' && ['artifact','modifier','item'].includes(r.category)) {
     lines.push('Workshop grants 6 shield');
@@ -181,5 +243,5 @@ export function previewReward(view,viewerId,rewardId,replaceIndex) {
       if (after !== before) lines.push(change('Rivet Drive fittings',before,after) + ' of ' + hit.maxFittings);
     }
   }
-  return {lines,text:lines.join(' · ')};
+  return {lines,caption:caption || lines[0],text:lines.join(' · ')};
 }

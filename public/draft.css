@@ -148,7 +148,9 @@
     align-items: stretch;
     gap: clamp(12px,1.4vw,25px);
     width: min(100%,1680px);
-    min-height: calc(var(--desktop-controls) - 5px);
+    height: calc(var(--desktop-controls) - 5px);
+    min-height: 0;
+    grid-template-rows: minmax(0,1fr);
     padding: 7px clamp(13px,1.5vw,25px);
     border: 1px solid #a88460;
     box-shadow: var(--frame-metal), 0 -3px 10px #21141d70;
@@ -173,7 +175,7 @@
   }
   .draft-heading h2::before, .draft-heading h2::after { display: none; }
   .loot-draft .draft-reroll { position: static; }
-  .draft-options { gap: clamp(7px,.85vw,15px); }
+  .draft-options { gap: clamp(7px,.85vw,15px); grid-template-rows: minmax(0,1fr); }
   .offer-mount { grid-template-rows: minmax(39px,1fr) auto auto auto; padding: 5px 8px 8px; }
   .draft-art .reward-art { width: clamp(40px,3.35vw,59px); height: clamp(40px,3.35vw,59px); }
   .offer-name { font-weight: 600; }
@@ -190,7 +192,9 @@
     background: none;
     box-shadow: none;
   }
-  .draft-review-copy { width: 100%; }
+  .draft-review-copy { width: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #967856 transparent; }
+  .draft-review-copy:focus-visible { outline:1px solid var(--draft-brass); outline-offset:2px; }
+  .draft-review { min-height: 0; }
   .draft-rule strong { display: block; margin-bottom: 3px; font-size: 18px; font-weight: 600; }
   .draft-facts { margin-top: 3px; }
   .loot-draft .draft-confirm { max-width: 100%; min-height: 35px; }
@@ -203,6 +207,7 @@
 }
 
 .offer-connection { color: #b7d9ca; }
+.offer-full { color: #f4bf8d; }
 .offer-with { color: #d2c2b4; }
 .offer-piece { display: inline; font-weight: 650; }
 .offer-piece .reward-art { width: 16px; height: 16px; margin: -2px 3px 0 0; vertical-align: middle; image-rendering: pixelated; }
