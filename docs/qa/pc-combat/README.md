@@ -1,5 +1,15 @@
 # The Shattered Ring on PC
 
+## Reward paths
+
+The silent desktop recording follows three decisions at normal animation speed. A fresh Solo Gambler drafts a Wayfarer Flask and gains a reroll while at full health. In a duel, the Artificer spends 16 of 20 shield on Bulwark Discharge and earns a reroll from Return Spring. At eight seats, the Chronomancer spends two Chill with Thawhammer, gains 5 shield from Meltwater Lens, and hits the chosen rival. The last two encounters use the Sandbox. [Watch the three reward paths](reward-paths.mp4)
+
+To reproduce the opening hand on a fresh profile, choose **Solo → Gambler → Match setup**, set two contenders and enter `ring-road-3`. The Wayfarer Flask card names Cut the Deck as its partner. Drinking at full health previews zero healing and one reroll. The next draft can spend that reroll to guarantee a high card.
+
+A second playthrough used the normal desktop controls all the way to settlement on this seed. The Gambler encountered 43 distinct offers, placed second in round 34 and received 45 objective coins plus 35 lifetime quest coins. At the result screen the 45-coin Return Spring license was ready to buy.
+
+## Fighter recordings
+
 Each of the eight founder portraits sits beside its arena figure at native scale. The Russian match capture shows all eight contenders wearing alternate outfits in the same ring. [Compare the eight fighters](eight-fighters.webp) · [See all 24 outfits across three health bands](class-outfits.webp) · [Open the Russian battle capture](arena-ru.webp)
 
 The Gambler and Artificer comparison uses the same foot line and pixel scale for both editions of each outfit. The Gambler holds his fan of cards forward and rests his free hand near the rapier. The Artificer gains most of his height below the apron. [See the earlier and current models](gambler-artificer.webp)
