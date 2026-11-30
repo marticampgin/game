@@ -183,19 +183,20 @@ function replayFingerprint(old) {
   return [commands,hash.digest('hex')];
 }
 
-test('the three previous rules editions retain every historical offer and bot command',()=>{
+test('previous rules editions retain every historical offer and bot command',()=>{
   const fixtures=[
     {edition:1,roles:['guardian','berserker','chronomancer','alchemist'],seed:'before-the-expanded-roster',slots:2,ticket:'old-ticket',commands:305,hash:'737f2699eec04b0414ba32ce4420bedc67a273875b13ecd3e521daa0aca09f66'},
     {edition:2,roles:Object.keys(CLASSES),seed:'opening-night',slots:3,ticket:'early-eight',commands:611,hash:'6bdba62ddb0a7faa8e493aa27cf4193469136b141f2e1cc17c5ba24019885c11'},
-    {edition:3,roles:Object.keys(CLASSES),seed:'before-build-paths',slots:3,ticket:'pre-paths',commands:619,hash:'db538586a76124203d1a6c741b484a0ed7e611e768e5da44806cecd15e45ec71'}
+    {edition:3,roles:Object.keys(CLASSES),seed:'before-build-paths',slots:3,ticket:'pre-paths',commands:619,hash:'db538586a76124203d1a6c741b484a0ed7e611e768e5da44806cecd15e45ec71'},
+    {edition:4,roles:Object.keys(CLASSES),seed:'before-bot-pairing',slots:3,ticket:'first-paths',commands:672,hash:'9392004d9d3e451cb5d9f8a0947688c0e95d6e5451787a4db98ac30da94a9386'}
   ];
   for (const f of fixtures) {
     const players=f.roles.map((classId,i)=>({id:'p'+(i+1),name:'Seat '+i,classId,bot:true}));
     const old=createMatch({seed:f.seed,players,config:{abilitySlots:f.slots,rulesEdition:f.edition},career:{runId:f.ticket,seats:{p1:[]}}});
     if (f.edition < 3) delete old.config.rulesEdition;
-    assert.ok(!old.rewardPool?.includes('thawhammer'));
+    assert.equal(Boolean(old.rewardPool?.includes('thawhammer')),f.edition>=4);
     if (f.edition === 3) assert.deepEqual(old.career.seats.p1.objectives,['breaking-ground','stock-the-pack']);
-    assert.throws(()=>grantReward(old,old.players[0],'rime-needle'),/ineligible/);
+    if (f.edition<4) assert.throws(()=>grantReward(old,old.players[0],'rime-needle'),/ineligible/);
     assert.equal(viewMatch(old,old.activeId).config.rulesEdition,f.edition);
     assert.deepEqual(replayFingerprint(old),[f.commands,f.hash]);
   }
@@ -206,6 +207,14 @@ test('new tickets freeze their draw pool and the rules edition used by combat an
   assert.deepEqual(fresh.rewardPool,Object.keys(REWARDS));
   fresh.rewardPool=['fang-shard','heartwood','iron-shard'];
   for (let i=0; i<24; i++) assert.deepEqual(drawOffers(fresh,fresh.players[0]).sort(),[...fresh.rewardPool].sort());
+});
+
+test('the partner policy preserves a full game of ordinary bot choices with no new pieces in the pool',()=>{
+  const base=createMatch({seed:'unchanged-build-control',players:Object.keys(CLASSES).map((id,i)=>seat('p'+i,id)),config:{rulesEdition:3,abilitySlots:3}});
+  const newer=structuredClone(base);
+  base.config.rulesEdition=4;
+  newer.config.rulesEdition=5;
+  assert.deepEqual(replayFingerprint(base),replayFingerprint(newer));
 });
 
 test('a public talent inspection follows the same live state for the owner, rivals and spectators',()=>{

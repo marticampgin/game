@@ -132,6 +132,12 @@ test('a cleanse, a drink, and a hidden reaction each grant only the appropriate 
   assert.equal(state.log.filter(e=>e.sourceRewardId==='ward-stitch' && e.type==='shield').length,1);
   assert.equal(publicEvent({type:'shield',sourceRewardId:'antidote',shieldSpent:2,amount:7}).sourceRewardId,undefined);
   assert.equal(publicEvent({type:'shield',shieldSpent:2,amount:7}).shieldSpent,undefined);
+  for (const id of ['spark-bottle','pocket-eclipse','widows-brew']) {
+    p.consumables=[id];
+    const preview=forecast(state,id);
+    assert.equal(preview.shieldGain,7);
+    assert.ok(preview.text.includes(REWARDS[id].description));
+  }
 });
 
 test('Field Provisions heals at the start of a real bonus draft and its receipt survives the later pick',()=>{
@@ -175,4 +181,32 @@ test('Wayfarer grants its reroll even at full health, and Crossroads spends it t
   assert.equal(rerolled.log.filter(e=>e.type==='cooldown' && e.sourceRewardId==='crossroads-charm').length,1);
   assert.equal(botCommand(rerolled).type,'pick');
   assert.equal(events(consumed).some(e=>e.type==='heal'),false);
+});
+
+test('a bot fits the frost partner it sees on the card and can still pivot to an unrelated offer',()=>{
+  const state=table(false), p=current(state);
+  state.config.abilitySlots=3;
+  grantReward(state,p,'thawhammer');
+  grantReward(state,p,'ward-lantern');
+  state.offers=['rime-needle','spring-seed','fortune-chip'];
+  p.personalTurn=3;
+  const choice=botCommand(state);
+  assert.deepEqual(choice,{type:'pick',rewardId:'rime-needle',replaceIndex:2});
+  assert.deepEqual(current(applyCommand(state,p.id,choice)).abilities.map(a=>a.id),['bastion-bash','thawhammer','rime-needle']);
+  const accepted=new Set();
+  for (let i=1;i<=32;i++) {
+    p.personalTurn=i;
+    accepted.add(botCommand(state).rewardId);
+  }
+  assert.ok(accepted.size>1);
+  // When no new piece is offered or owned, the two decision policies agree.
+  p.abilities[1].id='whiteout';
+  state.offers=['blood-cleave','spring-seed','fortune-chip'];
+  for (let i=1;i<=32;i++) {
+    p.personalTurn=i;
+    state.config.rulesEdition=4;
+    const previous=botCommand(state);
+    state.config.rulesEdition=5;
+    assert.deepEqual(botCommand(state),previous);
+  }
 });

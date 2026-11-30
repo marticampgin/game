@@ -4,6 +4,7 @@ import { assessHit, capacity, castCooldown, deal, executeEffects, findPlayer, fi
 import { beginRecap, finishRecap, markBoundary, publicEvent, publicRecap, resumeRecap } from './recap.js';
 import { matchMilestones } from './match-history.js';
 import { careerSeat, careerView, countCareer } from './progression.js';
+import { draftPartner } from './reward-links.js';
 import { isSkinId } from './skin-id.js';
 import { currentRulesEdition, favoredTags, rewardInMatch, rulesEdition, startingStats } from './rules-edition.js';
 
@@ -237,7 +238,13 @@ export function previewAction(state,playerId,actionId,targetId) {
     if ((status || imitate || mail) && hit.healthDamage >= target.hp) text += ' if the rival survives';
     return {...hit,...(effect.spendShield ? {shieldSpent:spent} : {}),...(status ? {status:status.key} : {}),text};
   }
-  return previewSelfSupport(p,def,rulesEdition(state)) || {text:def.description};
+  const support = previewSelfSupport(p,def,rulesEdition(state));
+  if (support) return support;
+  if (def.category === 'consumable' && !def.reaction && p.artifacts.includes('ward-stitch')) {
+    const ward = REWARDS['ward-stitch'].rules[0].effects[0].amount;
+    return {text:def.description + ' · gain ' + ward + ' shield',shieldGain:ward};
+  }
+  return {text:def.description};
 }
 function act(state,p,command) {
   const def = actionDefinition(state,p,command.actionId);
@@ -430,24 +437,47 @@ export function botCommand(state) {
   const preference = (id) => seedNumber([p.id,p.personalTurn,view.globalAction,id].join('/')) / 4294967296;
   if (view.phase === 'acquire') {
     const roleTags = favoredTags(view,p.classId);
+    const carried = rulesEdition(view) >= 5
+      ? [...p.artifacts,...p.abilities.map(a=>a.id),...p.consumables].map(id=>REWARDS[id]) : [];
+    // Only give the new paths a partner bonus. Keep room to pivot and
+    // keep builds without these rewards on their usual draft priorities.
+    const linked = (offer, gear) => draftPartner(offer,offer.sinceEdition >= 4
+      ? gear : gear.filter(r=>r.sinceEdition >= 4));
     const score = (id) => {
       const r = REWARDS[id];
       const favored = r.tags.some(tag => roleTags.includes(tag));
       const rare = ['common','uncommon','rare','epic','legendary'].indexOf(r.rarity);
-      return preference(id) * 5 + Number(favored) + rare * 0.55 + Number(id === 'red-tonic' && p.hp < p.maxHp / 2) * 2;
+      const gear = ['artifact','item','ability'].includes(r.category);
+      const partnerBonus = gear && carried.length && linked(r,carried) ? 1 : 0;
+      return preference(id) * 5 + Number(favored) + rare * 0.55 + Number(id === 'red-tonic' && p.hp < p.maxHp / 2) * 2 + partnerBonus;
     };
-    const rewardId = [...view.offers].sort((a,b) => score(b) - score(a))[0];
+    const ranked = view.offers.map(id => ({id,score:score(id)})).sort((a,b) => b.score-a.score);
+    const {id:rewardId,score:bestScore} = ranked[0];
     const signature = CLASSES[p.classId].ability;
     if (!view.bonusDraft && p.rerolls > 0 && p.artifacts.includes('crossroads-charm') &&
-        p.abilities.some(a => a.cooldown === 1) && score(rewardId) < 5)
+        p.abilities.some(a => a.cooldown === 1) && bestScore < 5)
       return {type:'reroll'};
     if (p.classId === 'gambler' && !view.bonusDraft && !highCardReady(p) && p.rerolls > 0 &&
-        p.abilities.some(a => a.id === signature && !a.cooldown) && score(rewardId) < 5)
+        p.abilities.some(a => a.id === signature && !a.cooldown) && bestScore < 5)
       return {type:'reroll'};
     const equipped = p.abilities;
-    const replaceIndex = state.rewardPool && ['item','ability'].includes(REWARDS[rewardId].category) &&
-      equipped.length === p.abilityCapacity && equipped.length > 1 && equipped[0].id === signature
+    const replacing = ['item','ability'].includes(REWARDS[rewardId].category) && equipped.length === p.abilityCapacity;
+    let replaceIndex = state.rewardPool && replacing && equipped.length > 1 && equipped[0].id === signature
       ? 1 + Math.floor(preference('replace') * (equipped.length - 1)) : 0;
+    if (carried.length && replacing) {
+      const futureGear = [...carried,REWARDS[rewardId]];
+      // Prefer an unpaired slot over breaking a working or newly offered pair.
+      // Rotate from the usual destination, keeping the signature when possible.
+      for (let offset=0; offset<equipped.length; offset++) {
+        const index=(replaceIndex+offset)%equipped.length;
+        if (index===0 && equipped[0].id===signature && equipped.length>1) continue;
+        const candidate=REWARDS[equipped[index].id];
+        if (!linked(candidate,futureGear)) {
+          replaceIndex=index;
+          break;
+        }
+      }
+    }
     return {type:'pick',rewardId,replaceIndex};
   }
   const ready = getActions(view,p.id).filter(a => !a.disabled);
@@ -468,6 +498,8 @@ export function botCommand(state) {
       let score = 0;
       if (action.target === 'enemy') {
         score = (preview.expectedDamage ?? preview.damage ?? 0) + (preview.status || r?.effects.some(e => e.kind === 'status') ? 6 : 0);
+        if (rulesEdition(view) >= 5 && preview.shieldSpent >= REWARDS['return-spring'].rules[0].minAmount &&
+            p.artifacts.includes('return-spring')) score += 4;
         if (preview.healthDamage >= target.hp) score += 12;
         // Value public offensive and defensive growth, with a small preference
         // for a rival who hasn't already been targeted this round.

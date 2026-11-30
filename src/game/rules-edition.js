@@ -2,7 +2,7 @@ import { CLASSES, REWARDS } from './catalog.js';
 
 // A solo ticket can be resumed after an update. Both peers must continue using
 // its original numerical rules and bot decisions to verify queued commands.
-export const currentRulesEdition = 4;
+export const currentRulesEdition = 5;
 export const rulesEdition = state => state.config.rulesEdition ?? (state.rewardPool ? 2 : 1);
 
 const originalStats = {
