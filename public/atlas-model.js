@@ -1,3 +1,5 @@
+import { connectionIngredients } from './reward-links.js';
+
 // A reward's home determines its position only. Edges always use the catalog's
 // producer / consumer metadata, including connections across these regions.
 export const REGIONS = [
@@ -44,7 +46,7 @@ export function buildAtlas(rewards) {
   for (const source of rewards) {
     for (const target of rewards) {
       if (source === target) continue;
-      const ingredients = source.produces.filter(tag => target.consumes.includes(tag));
+      const ingredients = connectionIngredients(source, target);
       if (ingredients.length) edges.push({ from: source.id, to: target.id, ingredients });
     }
   }
