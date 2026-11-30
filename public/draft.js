@@ -1,6 +1,6 @@
 import { previewReward, rewardInMatch, STATUSES } from '/src/game/index.js';
 import { esc, glyph, rewardIcon } from './art.js';
-import { draftPartner } from './reward-links.js';
+import { draftPartner } from '../src/game/reward-links.js';
 
 const categories = {
   shard: 'Stat shard', ability: 'Ability', artifact: 'Artifact', item: 'Active item',

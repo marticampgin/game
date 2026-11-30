@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CLASSES, REWARDS } from '../src/game/catalog.js';
 import { buildAtlas, MAP_HEIGHT, MAP_WIDTH, matchingRewards } from '../public/atlas-model.js';
-import { connectionIngredients, draftPartner } from '../public/reward-links.js';
+import { connectionIngredients, draftPartner } from '../src/game/reward-links.js';
 
 const rewards = Object.values(REWARDS);
 const graph = buildAtlas(rewards);

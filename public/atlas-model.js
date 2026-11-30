@@ -1,4 +1,4 @@
-import { connectionIngredients } from './reward-links.js';
+import { connectionIngredients } from '../src/game/reward-links.js';
 
 // A reward's home determines its position only. Edges always use the catalog's
 // producer / consumer metadata, including connections across these regions.

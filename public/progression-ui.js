@@ -7,7 +7,7 @@ import { playArenaAction, playFittingPose } from './animation.js';
 import { createSkinPreview } from './skin-preview.js';
 import { reconcile } from './arena-render.js';
 import { coin, number, objectiveRows, licenseGoal } from './progression-objectives.js';
-import { draftPartner } from './reward-links.js';
+import { draftPartner } from '../src/game/reward-links.js';
 export { objectiveRows };
 
 const roles = Object.values(CLASSES);
