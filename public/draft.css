@@ -201,3 +201,8 @@
 @media (min-width: 900px) {
   .draft-facts .offer-summary { display: none; }
 }
+
+.offer-connection { color: #b7d9ca; }
+.offer-with { color: #d2c2b4; }
+.offer-piece { display: inline; font-weight: 650; }
+.offer-piece .reward-art { width: 16px; height: 16px; margin: -2px 3px 0 0; vertical-align: middle; image-rendering: pixelated; }

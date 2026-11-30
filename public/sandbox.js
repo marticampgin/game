@@ -13,6 +13,20 @@ const stats = { hp: 'Health', maxHp: 'Maximum health', armor: 'Armor', attack: '
 const operations = { grant: 'Grant reward', stat: 'Set attribute', status: 'Apply status', cooldown: 'Set cooldown', round: 'Set round', event: 'Trigger event', class: 'Change class' };
 const experiments = {
   fresh: { name: 'Fresh match', classId: 'guardian', rival: 'alchemist', edits: [] },
+  discharge: { name: 'Shield discharge', classId: 'artificer', rival: 'guardian', edits: [
+    { type: 'grant', rewardId: 'ward-stitch' }, { type: 'grant', rewardId: 'bulwark-discharge' },
+    { type: 'grant', rewardId: 'return-spring' }, { type: 'grant', rewardId: 'wayfarer-flask' },
+    { type: 'stat', stat: 'shield', value: 20 },
+  ] },
+  shatter: { name: 'Freeze or shatter', classId: 'chronomancer', rival: 'berserker', edits: [
+    { type: 'grant', rewardId: 'rime-needle' }, { type: 'grant', rewardId: 'thawhammer' },
+    { type: 'grant', rewardId: 'meltwater-lens' }, { type: 'status', status: 'chill', value: 2, playerId: rivalId },
+  ] },
+  provisions: { name: 'Supply run', classId: 'gambler', rival: 'trickster', edits: [
+    { type: 'grant', rewardId: 'field-provisions' }, { type: 'grant', rewardId: 'wayfarer-flask' },
+    { type: 'grant', rewardId: 'crossroads-charm' }, { type: 'stat', stat: 'rerolls', value: 1 },
+    { type: 'cooldown', abilityId: 'cut-the-deck', value: 1 }, { type: 'stat', stat: 'hp', value: 395 },
+  ] },
   molten: { name: 'Molten bulwark', classId: 'guardian', rival: 'berserker', edits: [
     { type: 'stat', stat: 'armor', value: 28 }, { type: 'grant', rewardId: 'molten-mail' },
     { type: 'grant', rewardId: 'phoenix-heart' }, { type: 'stat', stat: 'hp', value: 75 },

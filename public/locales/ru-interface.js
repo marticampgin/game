@@ -521,7 +521,19 @@ NetworkError when attempting to fetch resource.|Не удалось подклю
 elimination|выбывание соперника
 Arena fire|Пламя арены
 Echo|Эхо
+Pairs with|Связка:
+Shield discharge|Разряд щита
+Freeze or shatter|Заморозить или расколоть
+Supply run|За припасами
+Crossroads Charm advances your cooldowns.|Оберег перепутья ускоряет перезарядку.
+shield-spent|расход щита
 Sparring rival|Соперник
 Wanderer|Странник
+Tracked reward|Отслеживаемая награда
+Next unlock|Следующая награда
+Ready to unlock|Можно открыть
+Track this reward|Отслеживать награду
+Choose a locked reward to track.|Для отслеживания выберите ещё не открытую награду.
+Open two bonus drafts with Scavenge.|Дважды откройте дополнительный выбор наград поиском припасов.
 `.trim().split('\n').map(row => row.split('|')));
 
