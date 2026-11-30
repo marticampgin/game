@@ -73,8 +73,13 @@ test('slot and replacement previews respect private inventory, capacity-changing
 test('draft captions show the mechanical payoff in the current build before inventory details',()=>{
   const s=draft(),p=hero(s);
   assert.equal(preview(s,'ward-lantern').caption,'Gain 12 shield');
-  assert.equal(preview(s,'spark-bottle').caption,REWARDS['spark-bottle'].description);
-  assert.equal(preview(s,'blood-compass').caption,'Your Bleed ticks · Heal up to 3 health');
+  assert.equal(preview(s,'spark-bottle').caption,'2 Shock');
+  assert.equal(preview(s,'wayfarer-flask').caption,'Heal up to 12 · +1 reroll');
+  p.statuses.curse=2;
+  assert.equal(preview(s,'wayfarer-flask').caption,'Heal up to 7 · +1 reroll');
+  assert.equal(preview(s,'antidote').caption,'Cleanses 4 status types · Heal up to 8');
+  delete p.statuses.curse;
+  assert.equal(preview(s,'blood-compass').caption,'Your Bleed ticks · Heal up to 3');
   assert.equal(preview(s,'thawhammer').caption,'6 base damage + 9 per Chill consumed');
   assert.equal(preview(s,'bulwark-discharge').caption,'5 base damage · Costs 0 shield');
   p.shield=12;

@@ -72,7 +72,33 @@ function modifierPreview(state,p,r) {
 }
 
 const statusCaption = (p,e) => appliedStacks(p,e.key,e.amount) + ' ' + STATUSES[e.key].name;
-const healCaption = (p,e) => 'Heal up to ' + receivedHealing(p,scaled(p,e.amount,e.scale,e.factor)) + ' health';
+const healCaption = (p,e) => 'Heal up to ' + receivedHealing(p,scaled(p,e.amount,e.scale,e.factor));
+
+function consumableCaption(p,r) {
+  if (r.reaction === 'lethal') return 'Survive a lethal hit';
+  if (r.reaction === 'wounded') return 'Survive at low health · +' + r.effects[0].amount + ' shield';
+  if (r.oncePerRound && r.effects.some(e => e.kind === 'extraTurn')) return 'Another full turn and draft · once per round';
+  const parts = [];
+  let recipient = p;
+  for (const e of r.effects) {
+    switch (e.kind) {
+      case 'cleanse':
+        parts.push('Cleanses ' + e.keys.length + ' status types');
+        if (e.keys.includes('curse')) recipient = {...p,statuses:{...p.statuses,curse:0}};
+        break;
+      case 'heal': parts.push(healCaption(recipient,e)); break;
+      case 'stat':
+        parts.push(e.key === 'rerolls' ? '+' + e.amount + (e.amount === 1 ? ' reroll' : ' rerolls') :
+          'Permanently gain ' + statGain(p,e.key,e.amount) + ' ' + statNames[e.key].toLowerCase());
+        break;
+      case 'status':
+        parts.push(e.target === 'self' ? 'Self: ' + statusCaption(p,e) : statusCaption(p,e));
+        break;
+      default: return r.description;
+    }
+  }
+  return parts.length ? parts.join(' · ') : r.description;
+}
 
 function activeCaption(p,r,hit,damage) {
   if (hit) {
@@ -110,9 +136,7 @@ function inventoryPreview(state,p,r,replaceIndex) {
   let caption = r.description;
   if (carried) {
     lines.push(r.reaction ? 'Hidden until its automatic reaction triggers' : 'Hidden until you use it');
-    if (r.reaction === 'lethal') caption = 'Survive a lethal hit';
-    if (r.reaction === 'wounded') caption = 'Survive at low health · +' + r.effects[0].amount + ' shield';
-    if (r.oncePerRound && r.effects.some(e => e.kind === 'extraTurn')) caption = 'Another full turn and draft · once per round';
+    caption = consumableCaption(p,r);
   } else {
     const hit = hitEffect(r);
     let loadouts = [p];

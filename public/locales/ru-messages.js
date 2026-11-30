@@ -6,7 +6,9 @@ Replace equipment ({n})|Замените снаряжение ($1)
 {n} base damage + {n} per {t} consumed|Урон: $1 + $2 за заряд ($3)
 Ignores armor|Игнорирует броню
 Costs {n} shield|Расход щита: $1
-Heal up to {n} health|Лечение: до $1 здоровья
+Heal up to {n}|Лечение до $1
+Cleanses {n} status types|Очищаемых эффектов: $1
+Self: {t}|На себя: $1
 Survive a lethal hit|Спасает при смертельном ударе
 Survive at low health|Выживите с малым запасом здоровья
 Another full turn and draft|Ещё один ход с выбором награды
@@ -23,13 +25,13 @@ Consume or cleanse a status|Поглотите или очистите эффе�
 Armor-scaling hit|Удар с уроном от брони
 Hit below half health|Удар при здоровье ниже половины
 Overheal by 4 or more|Избыток лечения: 4 и более
-Consume 3 or more stacks|Поглотите 3 заряда или больше
+Consume 3 or more stacks|Поглотите 3+ заряда
 Apply {t}|Наложите эффект «$1»
 Spend at least {n} shield|Потратьте хотя бы $1 щита
 Permanently gain {n} {t}|Навсегда: $2 +$1
 Cooldowns −{n}|Перезарядка: −$1
 {n} piercing damage|Урон сквозь броню: $1
-Extra action once per turn|Раз за ход даёт ещё одно действие
+Extra action once per turn|Ещё действие раз за ход
 Rarity promotion chance at current armor: {n}%|Шанс повысить редкость при вашей броне: $1%
 Shield spent|Щит потрачен
 Bleed first: {n} shield lost|Сначала кровотечение: −$1 щита

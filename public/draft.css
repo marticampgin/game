@@ -176,8 +176,9 @@
   .draft-heading h2::before, .draft-heading h2::after { display: none; }
   .loot-draft .draft-reroll { position: static; }
   .draft-options { gap: clamp(7px,.85vw,15px); grid-template-rows: minmax(0,1fr); }
-  .offer-mount { grid-template-rows: minmax(39px,1fr) auto auto auto; padding: 5px 8px 8px; }
-  .draft-art .reward-art { width: clamp(40px,3.35vw,59px); height: clamp(40px,3.35vw,59px); }
+  .offer-mount { grid-template-rows: minmax(24px,1fr) auto auto auto; padding: 5px 8px 8px; }
+  .draft-art { min-height: 0; grid-template-rows: minmax(0,1fr); }
+  .draft-art .reward-art { width: clamp(40px,3.35vw,59px); height: clamp(40px,3.35vw,59px); max-height: 100%; }
   .offer-name { font-weight: 600; }
   .offer-preview { font-size: 13px; }
   .draft-review {

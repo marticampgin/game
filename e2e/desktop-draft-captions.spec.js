@@ -13,6 +13,33 @@ function hand(seats,offers,full) {
   return {state,viewerId:state.activeId};
 }
 
+test('a Russian supplies hand fits wide Cyrillic metrics with its full flask rule available', async ({page}) => {
+  await page.setViewportSize({width:1280,height:720});
+  await page.goto('/');
+  await page.getByRole('combobox',{name:'Language'}).selectOption('ru');
+  const offers = ['field-provisions','wayfarer-flask','spark-bottle'];
+  await page.evaluate(save => sessionStorage.setItem('rift-solo',JSON.stringify(save)),hand(2,offers,false));
+  await page.reload({waitUntil:'domcontentloaded'});
+  // Linux falls back to DejaVu for Cyrillic on the draft cards. Verdana
+  // exercises similarly wide letters on Windows, including when zoomed.
+  await page.addStyleTag({content:`
+    .loot-draft .offer-preview { font: 600 14px/1.2 "DejaVu Sans", Verdana, sans-serif; letter-spacing:.02em; }
+    .loot-draft .draft-meta { font-family:"DejaVu Sans", Verdana, sans-serif; }
+  `});
+  await page.locator('[data-draft-select="field-provisions"]').click();
+  const flask=page.locator('[data-draft-select="wayfarer-flask"]');
+  await expect(flask.locator('.offer-preview')).toHaveText('Лечение до 12 · Смен наград: +1');
+  for (const [width,height] of [[1280,720],[1440,900]]) {
+    await page.setViewportSize({width,height});
+    await expectDraftCaptionsToFit(page);
+    expect(await flask.evaluate(card => card.getBoundingClientRect().bottom -
+      card.querySelector('.offer-preview').getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(6);
+    await expect(page.locator('.battle-bottom')).toBeInViewport({ratio:1});
+  }
+  await flask.click();
+  await expect(page.locator('.draft-rule')).toContainText('Выпейте, чтобы восстановить 12 здоровья и получить одну смену наград.');
+});
+
 for (const language of ['en','ru']) {
   test(language + ' desktop draft compares effects and preserves replacement costs',async ({page}) => {
     const ru = language === 'ru';
@@ -21,7 +48,7 @@ for (const language of ['en','ru']) {
     await page.getByRole('combobox',{name:'Language'}).selectOption(language);
     const cases = [
       {offers:['time-bolt','spark-bottle','blood-compass'],
-        labels:ru ? ['Шок ×1','2 заряда шока','кровотечение'] : ['1 Shock','inflict 2 Shock','Your Bleed'],
+        labels:ru ? ['Шок ×1','Шок ×2','кровотечение'] : ['1 Shock','2 Shock','Your Bleed'],
         inspect:'spark-bottle',detail:ru ? '0/5 → 1/5' : 'Consumable slots 0/5 → 1/5'},
       {offers:['ward-lantern','pilgrim-cache','thawhammer'],
         labels:ru ? ['12 щита','осколков','9 за заряд'] : ['12 shield','2 random stat shards','9 per Chill'],
