@@ -4,6 +4,22 @@ import { fighterKit } from './fighter-kit.js';
 // Each landmark is [milliseconds, progress to opponent, forward offset in body
 // widths, lift in body heights, lean in degrees]. The planted foot is the pivot.
 const tracks = {
+  'ward-discharge': [
+    [0,0,0,0,0], [145,0,-.055,-.017,-4], [265,0,-.08,-.055,-7],
+    [343,.09,0,-.043,3], [425,.63,0,-.025,7], [490,1,0,0,11],
+    [564,1,.014,-.008,6], [650,.93,0,-.021,-2], [752,.56,0,.087,-5],
+    [876,.15,0,.036,-3], [982,0,0,0,0],
+  ],
+  icebreak: [
+    [0,0,0,0,0], [160,0,-.024,-.035,-3], [266,.15,0,.056,-5],
+    [420,.74,0,.195,-10], [487,.92,0,.164,-8], [565,1,0,-.034,10],
+    [641,1,0,-.039,7], [739,.96,0,0,-2], [848,.64,0,.11,-4],
+    [988,.19,0,.048,-3], [1080,0,0,0,0],
+  ],
+  'rime-dart': [
+    [0,0,0,0,0], [104,0,-.014,.008,-2], [206,0,-.04,.025,-5],
+    [289,0,.078,.018,7], [357,0,.035,0,3], [480,0,-.014,.007,-2], [731,0,0,0,0],
+  ],
   swing: [
     [0, 0, 0, 0, 0],
     [135, 0, -0.055, 0.012, -5],
@@ -152,6 +168,9 @@ const score = (family, gesture, effect, track, clip, contact, release = contact)
   Object.freeze({ family, gesture, effect, track, clip, contact, release, path: tracks[track] });
 
 const moves = {
+  'ward-discharge': score('melee', 'attack', 'bastion', 'ward-discharge', 'attack', 490),
+  icebreak:       score('melee', 'attack', 'cleave', 'icebreak', 'attack', 565),
+  'rime-dart':    score('cast', 'cast', 'frost', 'rime-dart', 'cast', 552, 289),
   'card-flick':   score('cast', 'throw', 'slash', 'card-flick', 'cast', 608, 308),
   'soul-thread':  score('cast', 'cast', 'doom', 'soul-thread', 'cast', 610, 420),
   'mirror-feint': score('melee', 'attack', 'slash', 'mirror-feint', 'attack', 455),
@@ -198,8 +217,26 @@ export const effectRows = [
   'ward',
   'echo',
   'miasma',
+  'ward-draw', 'ward-impact', 'rime-crack', 'rime-shatter',
 ];
 export const missiles = ['arcane', 'venom', 'fire', 'frost', 'doom', 'shock'];
+
+// A saved fight can lack a cost packet, and both moves can land uncharged.
+// Only accent the resource actually drawn before this particular strike.
+export function resourceConversion(move, recap, hit) {
+  if (hit?.type !== 'damage' || !['ward-discharge','icebreak'].includes(move)) return;
+  const events = recap.events.slice(0, recap.events.indexOf(hit));
+  const byActor = events.filter(e => e.actorId === recap.actorId && e.timing === 'action');
+  if (move === 'ward-discharge') {
+    const packet = byActor.find(e => e.type === 'shield' && e.targetId === recap.actorId &&
+      e.shieldSpent > 0 && e.amount === -e.shieldSpent);
+    if (packet) return {packet, setup:'ward-draw', impact:'ward-impact'};
+  } else {
+    const packet = byActor.find(e => e.type === 'status' && e.targetId === recap.targetId &&
+      e.cause === 'chill' && e.statusChange === 'consumed' && e.amount > 0);
+    if (packet) return {packet, setup:'rime-crack', impact:'rime-shatter'};
+  }
+}
 
 function weaponStrike(role) {
   const weapon = fighterKit(role).weapon;

@@ -1,6 +1,10 @@
 import { statusCue } from './status-effects.js';
 
 const visibleTypes = new Set(['damage', 'shield', 'heal', 'revival', 'elimination', 'status']);
+export const resourceOutcome = event => event.shieldSpent > 0 ||
+  (event.amount > 0 && (event.type === 'stat' && event.statKey === 'rerolls' ||
+    event.sourceRewardId && (event.type === 'shield' || event.type === 'heal')));
+const visible = event => event.targetId && (visibleTypes.has(event.type) || resourceOutcome(event));
 const setupChanges = new Set(['thawed', 'consumed', 'cleansed', 'discharged', 'decayed']);
 const vital = event => event.type === 'revival' || event.type === 'elimination';
 const maxBeats = 8;
@@ -73,11 +77,11 @@ export function bonusDraftContinuation(before, after) {
     return null;
   const through = previous.events.at(-1)?.id ?? -1;
   const events = next.events.filter(event => event.id > through);
-  return events.some(event => event.targetId && visibleTypes.has(event.type)) ? { ...next, events } : null;
+  return events.some(visible) ? { ...next, events } : null;
 }
 
 export function combatTiming(recap, lead, reduced, effectsOnly = false) {
-  const all = (recap.events ?? []).filter(e => e.targetId && visibleTypes.has(e.type));
+  const all = (recap.events ?? []).filter(visible);
   const direct = all.filter(e => directOutcome(e, recap) && !(e.type === 'damage' && statusCue(e)) &&
     !setupChanges.has(e.statusChange));
   const primary = effectsOnly ? undefined : recap.actionId === 'interrupted' ? all[0] : direct[0];
@@ -88,6 +92,7 @@ export function combatTiming(recap, lead, reduced, effectsOnly = false) {
   function interval(a, b) {
     if ((a && !a.event) || (b && !b.event)) return 790;
     if ((a && hasStatus(a)) || (b && hasStatus(b))) return reduced ? 610 : 680;
+    if (a?.events.some(resourceOutcome) || b?.events.some(resourceOutcome)) return reduced ? 395 : 420;
     return reduced ? 70 : 260;
   }
   let previousTime = 0, next = beats[primaryIndex];

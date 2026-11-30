@@ -1,10 +1,10 @@
 import { beltHTML, trackBelt } from './worn-gear.js';
 import { scenePropImages, stageCombatProps, useExposures } from './combat-props.js';
 import { statusCue, statusIcon } from './status-effects.js';
-import { groupedTargets } from './effect-strip.js';
+import { effectLabel, groupedTargets, rewardSourceName } from './effect-strip.js';
 import { combatTiming, directOutcome } from './combat-timing.js';
 import { fighterKit, fighterLayout, healthBand, resolveFighterSkin } from './fighter-kit.js';
-import { actorClip, effectRows, impactCauses, missiles, motionScore } from './combat-motion.js';
+import { actorClip, effectRows, impactCauses, missiles, motionScore, resourceConversion } from './combat-motion.js';
 import { playFighterEnding, stopEnding } from './fighter-endings.js';
 export { healthBand, registerFighterSkin, resolveFighterSkin } from './fighter-kit.js';
 
@@ -271,19 +271,9 @@ export function impactScale(amount) {
   return 0.69 + Math.min(0.94, Math.sqrt(Math.max(0, Number(amount) || 0)) * 0.078);
 }
 function badge(event) {
-  if (event.type === 'damage') {
-    const bits = [];
-    if (event.healthDamage || !event.shieldDamage)
-      bits.push('−' + (event.healthDamage ?? event.amount ?? 0) + ' HP');
-    if (event.shieldDamage) bits.push('−' + event.shieldDamage + ' shield');
-    if (event.shieldBroken) bits.push('Break');
-    return bits.join(' · ');
-  }
-  if (event.type === 'heal') return '+' + event.amount + ' HP';
-  if (event.type === 'shield') return '+' + event.amount + ' shield';
   if (event.type === 'elimination') return 'Fallen';
   if (event.type === 'revival') return 'Revived';
-  return '';
+  return [effectLabel(event), event.shieldBroken && 'Break'].filter(Boolean).join(' · ');
 }
 function part(parent, cls) {
   const el = document.createElement('span');
@@ -341,6 +331,7 @@ export function playArenaAction(arena, recap, options = {}) {
   const score = motionScore(action, role, actor === target);
   const scene = part(arena, 'arena-fx');
   scene.setAttribute('aria-hidden', 'true');
+  scene.style.setProperty('--impact-rows', effectRows.length * 100 + '%');
   Object.assign(scene.dataset, {
     motion: still ? 'reduced' : score.family,
     action,
@@ -756,6 +747,7 @@ export function playArenaAction(arena, recap, options = {}) {
   }
   const effectsOnly = !!options.effectsOnly;
   const timing = combatTiming(recap, effectsOnly ? 0 : still ? 40 : score.contact, still, effectsOnly);
+  const conversion = resourceConversion(score.move, recap, timing.primary);
   // On a slow display allow the weight shift, chamber, release and recovery to
   // each reach the screen. Fast bots retain their deliberately compressed score.
   const illustratedActor = art.hasAttribute('data-motion-ready') || (clip === 'consume' && art.hasAttribute('data-consume-ready'));
@@ -835,11 +827,18 @@ export function playArenaAction(arena, recap, options = {}) {
     const status = statusCue(event) || (!group?.fate && group?.cues[0]);
     const kind = effectFor(event, score, direct);
     const full = event === timing.primary || event.type === 'revival' || event.type === 'elimination';
+    const draw = conversion && (event === conversion.packet || group?.packets.includes(conversion.packet));
+    const accent = draw ? conversion.setup : conversion && event === timing.primary ? conversion.impact : null;
     const wardHit = !group && !still && (direct || status) && event.type === 'damage' && (kind === 'guard' || kind === 'fracture');
     // A ward records its own result just after physical contact; it never erases
     // the bottle breaking, blade hitting, or spell that caused that result.
-    if (status) statusBurst(subject, status, targetCount > 3 ? 0.76 : 1);
-    else contactBurst(subject, wardHit ? score.effect : kind, event.amount, full);
+    if (accent) {
+      const box = visibleBounds(subject);
+      const size = Math.max(52, Math.min(205, box.h * (draw ? .91 : impactScale(event.amount))));
+      const fx = imprint(accent, centerX(box), centerY(box), size, still ? 330 : draw ? 405 : 460);
+      fx.dataset.recipient = event.targetId;
+    } else if (status) statusBurst(subject, status, targetCount > 3 ? 0.76 : 1);
+    else if (event.statKey !== 'rerolls') contactBurst(subject, wardHit ? score.effect : kind, event.amount, full);
     if (wardHit) {
       // The status gets its own paint first, then the shield that absorbed it.
       reservePaint([108]);
@@ -939,13 +938,15 @@ export function playArenaAction(arena, recap, options = {}) {
         else if (source && event.actorId !== event.targetId) part(label, 'arena-fx-source').textContent = 'From ' + source;
       } else {
         label.textContent = text;
+        const source = rewardSourceName(event);
         const cause = causeNames[event.cause];
-        if (cause && (!direct || event.timing !== 'action')) {
+        if (source) part(label, 'arena-fx-source').textContent = source;
+        else if (cause && (!direct || event.timing !== 'action')) {
           const name = seats.get(event.actorId)?.seat.querySelector('.fighter-title')?.textContent;
           part(label, 'arena-fx-source').textContent = name ? cause + ' · ' + name : cause;
         }
       }
-      const hold = group ? 715 : status ? 660 : still ? 250 : 550;
+      const hold = group ? 715 : status ? 660 : draw || rewardSourceName(event) || event.statKey ? 530 : still ? 250 : 550;
       labels.set(subject, label);
       tween(
         label,
@@ -959,7 +960,7 @@ export function playArenaAction(arena, recap, options = {}) {
       );
       at(hold, () => label.remove());
     }
-    if (audible) options.onCue?.({ action, role, effect: status?.sound ?? (wardHit ? score.effect : kind), event, first: event === timing.primary });
+    if (audible) options.onCue?.({ action, role, effect: accent ?? status?.sound ?? (wardHit ? score.effect : kind), event, first: event === timing.primary });
     return labels.get(subject);
   }
   at(timing.contact, () => {

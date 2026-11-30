@@ -100,7 +100,7 @@
 }
 .arena-fx-burst {
   background-image: url('/assets/skins/arena-effects.png');
-  background-size: 1600% 2100%;
+  background-size: 1600% var(--impact-rows);
   background-position: 0% var(--effect-row);
   animation: arena-effect-cels var(--effect-time, 330ms) steps(15, end) forwards;
 }
@@ -136,6 +136,7 @@
 .arena-fx-label[data-kind='shield'] {
   color: #a5e2ff;
 }
+.arena-fx-label[data-kind='stat'] { color: #ffe19e; }
 .arena-fx-label[data-kind='heal'],
 .arena-fx-label[data-kind='revival'] {
   color: #aff1b2;

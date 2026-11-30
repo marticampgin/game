@@ -10,6 +10,10 @@ function noise(filter, from, to, length, gain, delay = 0) {
   return { filter, from, to, length, gain, delay };
 }
 const cues = {
+  'ward-draw': [tone('triangle', 143, 272, .21, .046), tone('sine', 470, 700, .17, .024, .026), noise('bandpass', 980, 2200, .095, .048, .07)],
+  'ward-impact': [noise('lowpass', 1710, 200, .12, .16), tone('triangle', 138, 43, .23, .087), tone('sine', 652, 560, .19, .042, .018), tone('sine', 972, 855, .13, .019, .042)],
+  'rime-crack': [noise('highpass', 3100, 4700, .062, .074), tone('sine', 1030, 1360, .14, .028), noise('highpass', 3800, 5000, .052, .054, .096)],
+  'rime-shatter': [tone('triangle', 160, 64, .13, .052), noise('highpass', 4900, 1250, .18, .105), tone('sine', 2130, 1650, .18, .04, .027), tone('sine', 3210, 2520, .11, .017, .067)],
   'card-flick': [noise('highpass', 4600, 2400, .055, .1), tone('triangle', 1230, 680, .075, .029), noise('bandpass', 2000, 770, .045, .055, .048)],
   'soul-thread': [tone('sine', 142, 292, .32, .066), noise('bandpass', 460, 1380, .23, .09, .027), tone('sine', 390, 533, .26, .028, .046)],
   'mirror-feint': [noise('highpass', 2700, 850, .085, .09), tone('triangle', 702, 331, .11, .038), tone('sine', 1511, 1134, .085, .029, .073)],
@@ -68,6 +72,8 @@ function instrument({ action, role, effect, event, first, rehearsal }) {
     if (move?.gesture === 'drink') return 'sip';
     if (move?.family === 'melee') return 'swish';
   }
+  if (event?.statKey === 'rerolls') return 'coins';
+  if (['ward-draw','ward-impact','rime-crack','rime-shatter'].includes(effect)) return effect;
   if (!first && event?.type === 'status') return null;
   if (effect === 'fracture') return 'glass';
   if (effect === 'dust') return 'pulse';
@@ -108,7 +114,7 @@ export function playContactSound(context, cue, destination = context?.destinatio
   const name = instrument(cue);
   if (!name) return;
   const start = context.currentTime;
-  const weight = (cue.first ? 1 : 0.76) * (0.75 + Math.min(0.4, Math.sqrt(cue.event?.amount || 0) * 0.047));
+  const weight = (cue.first ? 1 : 0.76) * (0.75 + Math.min(0.4, Math.sqrt(Math.abs(cue.event?.amount || 0)) * 0.047));
   for (const voice of cues[name]) {
     const begin = start + voice.delay,
       end = begin + voice.length;

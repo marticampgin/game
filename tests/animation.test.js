@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {actionVisual,fighterSpriteHTML,healthBand,impactScale,preloadArenaSkins,registerFighterSkin,resolveFighterSkin} from '../public/animation.js';
-import {actorClip,motionScore} from '../public/combat-motion.js';
+import {actorClip,effectRows,motionScore} from '../public/combat-motion.js';
 import {publicEvent} from '../src/game/recap.js';
 import {applyCommand,botCommand,createMatch,replayMatch,viewMatch} from '../src/game/index.js';
 
@@ -17,7 +17,7 @@ test('every founder sheet has twelve poses in each of three damage bands',async(
     assert.ok(html.includes('data-class="'+classId+'"'));
     assert.ok(html.includes(sheet));
   }
-  for(const [name,width,height] of [['arena-effects',1024,1344],['arena-projectiles',192,256]]) {
+  for(const [name,width,height] of [['arena-effects',1024,64*effectRows.length],['arena-projectiles',192,256]]) {
     const image=await readFile(new URL('../public/assets/skins/'+name+'.png',import.meta.url));
     assert.deepEqual([image.readUInt32BE(16),image.readUInt32BE(20)],[width,height]);
   }

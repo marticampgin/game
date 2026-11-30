@@ -17,6 +17,8 @@ PALETTES = {
     'thorns': ('#55434e', '#a18265', '#d9b687'), 'eclipse': ('#50446a', '#ba85ba', '#eed4cc'),
     'ward': ('#7a6649', '#e7ba72', '#fff0be'), 'echo': ('#6f6a9b', '#aec2e4', '#eaeae1'),
     'miasma': ('#466449', '#add361', '#e7efa8'),
+    'ward-draw': ('#43434d', '#70aead', '#ffe4a0'), 'ward-impact': ('#895644', '#dfa859', '#fff4ba'),
+    'rime-crack': ('#485675', '#86c6cf', '#e7fff5'), 'rime-shatter': ('#485675', '#84c4d4', '#effff6'),
 }
 MISSILES = ['arcane', 'venom', 'fire', 'frost', 'doom', 'shock']
 TAU = 2 * math.pi
@@ -205,12 +207,78 @@ def splinters(draw,phase,colors,kind):
             draw.line([root,end],fill=light,width=1)
 
 
+def ward_plates(draw, phase, colors, impact):
+    dark, mid, light = colors
+    if impact:
+        # Two serrated pressure fronts compress at the center and roll apart.
+        travel = 1 - (1-phase)**2
+        for side in (-1, 1):
+            for j in range(5):
+                angle = (j-2)*.44
+                radius = 4 + travel*(23 - abs(j-2))
+                x = 32 + side*radius*math.cos(angle)
+                y = 32 + radius*math.sin(angle)
+                length = 3 + (1-phase)*7
+                pts = [(x-side*length,y+3), (x-side*length*.5,y-1),
+                       (x+side*2,y-3), (x,y+1)]
+                draw.polygon(pts, fill=mid, outline=dark)
+                draw.line([pts[1],pts[2]],fill=light)
+        if phase < .36:
+            star(draw,32,32,round(8*(1-phase/.36)),light)
+        return
+    # Six metal lames, broadside at first. They fold edge-on as their ward is spent.
+    closing = phase**1.45
+    for i in range(6):
+        a = i*TAU/6 + .24 + .55*closing
+        radius = 23*(1-closing) + 2
+        x,y = polar(32,32,radius,a,.82)
+        w,h = 4.7*(1-closing)+1, 3*(1-closing)+1
+        t = a + math.pi/2
+        def corner(dx,dy):
+            return round(x+dx*math.cos(t)-dy*math.sin(t)),round(y+dx*math.sin(t)+dy*math.cos(t))
+        pts = [corner(-w,-h),corner(w,-h),corner(w,h*.4),corner(0,h*1.5),corner(-w,h*.5)]
+        draw.polygon(pts,fill=mid,outline=dark)
+        draw.line(pts[:2],fill=light)
+        if .21 < phase < .75:
+            draw.line([corner(-1,-h-1),corner(-1,-h-4)],fill='#94c4ae')
+
+
+def breaking_ice(draw, phase, colors, shatter):
+    dark, mid, light = colors
+    # The two strips share fault lines. The first tightens around its victim,
+    # the second opens along the same angles, ejecting individual crystal faces.
+    for i, a in enumerate([-.24,.59,1.44,2.32,3.06,3.91,4.57,5.32]):
+        radius = 14 + (i*7 % 8)
+        if shatter:
+            travel = 1-(1-phase)**1.7
+            x,y = polar(32,30,3+(18+i%3*4)*travel,a)
+            y += round(12*phase*phase)
+            a += (.7 if i%2 else -.75)*phase
+            length, width = (8+i%4)*(1-.6*phase), (2+i%3)*(1-.5*phase)
+            tip, tail = polar(x,y,length,a), polar(x,y,length*.55,a+math.pi)
+            facet = polar(x,y,width,a+1.57)
+            draw.polygon([tail,facet,tip,polar(x,y,width*.8,a-1.57)],fill=mid,outline=dark)
+            draw.line([tail,facet,tip],fill=light)
+        else:
+            outer = polar(32,32,radius+5*(1-phase),a)
+            elbow = polar(32,32,radius*.7,a+.19)
+            inner = polar(32,32,max(1,(1-phase)*radius*.7),a+.04)
+            next_rim = polar(32,32,radius+2*(1-phase),a+.33)
+            draw.line([next_rim,outer,elbow,inner],fill=dark,width=3)
+            draw.line([next_rim,outer,elbow,inner],fill=mid)
+            draw.line([outer,elbow],fill=light)
+    if shatter and phase < .23:
+        star(draw,32,30,round(6*(1-phase/.23)),light)
+
+
 def impact(kind, frame, colors):
     image=Image.new('RGBA',(64,64))
     draw=ImageDraw.Draw(image)
     phase=(frame+.35)/CELLS
     if kind in ('slash','cleave'): blade(draw,phase,colors,kind=='cleave')
     elif kind=='venom': shattered_flask(draw,phase,colors)
+    elif kind in ('ward-draw','ward-impact'): ward_plates(draw,phase,colors,kind=='ward-impact')
+    elif kind in ('rime-crack','rime-shatter'): breaking_ice(draw,phase,colors,kind=='rime-shatter')
     elif kind in ('bastion','fracture'): strike(draw,phase,colors,kind=='fracture')
     elif kind in ('arcane','guard','ward','doom','eclipse','echo'): dial(draw,phase,colors,kind)
     elif kind in ('shock','frost','thorns'): splinters(draw,phase,colors,kind)

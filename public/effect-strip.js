@@ -1,4 +1,4 @@
-import { STATUSES } from '../src/game/catalog.js';
+import { REWARDS, STATUSES } from '../src/game/catalog.js';
 import { esc, glyph } from './art.js';
 import { statusCue, statusIcon } from './status-effects.js';
 import { setLocalizedTitle } from './i18n.js';
@@ -23,6 +23,10 @@ export function recapStatusHTML(action) {
 
 const eventNames = {damage:'Hit', shield:'Shield', heal:'Heal', elimination:'Fallen', revival:'Revived', status:'Status'};
 
+export function rewardSourceName(event) {
+  return REWARDS[event.sourceRewardId]?.name;
+}
+
 function joinParts(parts, separator = ' · ') {
   return parts.filter(Boolean).flatMap((part,index) => index ? [separator,part] : [part]).flat();
 }
@@ -42,7 +46,7 @@ export function groupedTargets(events) {
   }
   return Array.from(bySeat, ([id, packets]) => {
     const cues = new Map(), life = [];
-    let hpLoss = 0, shieldLoss = 0, healing = 0, shielding = 0, broken = false;
+    let hpLoss = 0, shieldLoss = 0, healing = 0, shielding = 0, rerolls = 0, broken = false;
     for (const event of packets) {
       const cue = statusCue(event);
       if (cue) {
@@ -60,7 +64,11 @@ export function groupedTargets(events) {
         broken ||= !!event.shieldBroken;
       }
       if (event.type === 'heal') healing += event.amount;
-      if (event.type === 'shield') shielding += event.amount;
+      if (event.type === 'shield') {
+        if (event.amount < 0) shieldLoss -= event.amount;
+        else shielding += event.amount;
+      }
+      if (event.type === 'stat' && event.statKey === 'rerolls') rerolls += event.amount;
       if (event.type === 'elimination' || event.type === 'revival') life.push(event);
     }
     const lead = life.at(-1) || packets.find(e => e.type === 'damage') ||
@@ -68,19 +76,21 @@ export function groupedTargets(events) {
     const loss = [hpLoss && '−' + hpLoss + ' HP', shieldLoss && '−' + shieldLoss + ' shield', broken && 'Break'].filter(Boolean).join(' · ');
     const gain = [healing && '+' + healing + ' HP', shielding && '+' + shielding + ' shield'].filter(Boolean).join(' · ');
     const fate = life.slice(-2).map(e => e.type === 'elimination' ? 'Fallen' : 'Revived at ' + e.amount + ' HP').join(' → ');
-    return { id, lead, cues:[...cues.values()], fate, values:[loss, gain].filter(Boolean) };
+    return { id, lead, packets, cues:[...cues.values()], fate, values:[loss, gain, rerolls && rerollLabel(rerolls)].filter(Boolean) };
   });
 }
 
-function effectLabel(event) {
-  const hp = event.healthDamage ?? event.amount ?? 0;
+function rerollLabel(amount) { return '+' + amount + (amount === 1 ? ' reroll' : ' rerolls'); }
+export function effectLabel(event) {
+  const hp = event.healthDamage ?? (event.shieldDamage ? 0 : event.amount ?? 0);
   if (event.type === 'damage') {
     const changes = [];
     if (hp || !event.shieldDamage) changes.push('−' + hp + ' HP');
     if (event.shieldDamage) changes.push('−' + event.shieldDamage + ' shield');
     return changes.join(' · ');
   }
-  if (event.type === 'shield') return '+' + event.amount + ' shield';
+  if (event.type === 'shield') return (event.amount < 0 ? '−' : '+') + Math.abs(event.amount) + ' shield';
+  if (event.type === 'stat' && event.statKey === 'rerolls') return rerollLabel(event.amount);
   if (event.type === 'heal' || event.type === 'revival') return '+' + event.amount + ' HP';
   return '';
 }
@@ -109,7 +119,8 @@ export function mountEffectStrip(container, action, players) {
     const wave = grouped && grouped.length > 1 && grouped.length === beat.events.length && beat.events.every(e => e.type === 'status' &&
       e.cause === sample.cause && e.amount === sample.amount && e.statusChange === sample.statusChange) &&
       grouped[0].cues[0];
-    const caption = wave ? wave.title : event ? (cue?.title || eventNames[event.type] || 'Effect') :
+    const caption = wave ? wave.title : event ? (rewardSourceName(event) || cue?.title ||
+      (event.shieldSpent ? 'Shield spent' : event.statKey === 'rerolls' ? 'Reroll' : eventNames[event.type]) || 'Effect') :
       grouped.length === 1 ? participant(grouped[0].id) || '' : grouped.length + ' contenders';
     const detail = wave ? [grouped.length + ' contenders'] : event ? joinParts([participant(event.targetId), effectLabel(event)]) :
       joinParts(grouped.map(target => joinParts([grouped.length > 1 && participant(target.id), ...target.cues.map(c => c.title),
